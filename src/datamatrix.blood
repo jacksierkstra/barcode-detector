@@ -520,8 +520,12 @@ priv fn dm_eci(data: Vec<u8>, start: u64) -> Option<(u32, u64)> {
     let a = data[start].to_u32()
     if a <= 127 { return .Some((a.wrapping_sub(1), start + 1)) }
     if start + 1 >= data.len() { return .None }
-    let number = a.wrapping_sub(128) * 254 + 126 + data[start + 1].to_u32()
-    .Some((number, start + if a < 192 { 2 } else { 3 }))
+    let b = data[start + 1].to_u32()
+    if a < 192 { return .Some(((a - 128) * 254 + 126 + b, start + 2)) }
+    if a > 207 || start + 2 >= data.len() { return .None }
+    let c = data[start + 2].to_u32()
+    if b == 0 || b > 254 || c == 0 || c > 254 { return .None }
+    .Some(((a - 192) * 64516 + 16383 + (b - 1) * 254 + c - 1, start + 3))
 }
 
 /// Base 256: a length of one or two bytes, where 0 means to the end, then that many bytes.

@@ -192,6 +192,31 @@ test "Data Matrix ECI numbers of one and two bytes" {
     assert dm_text([98, 241, 128]) is .None
 }
 
+/// The ECI number `dm_text` reads from these codewords after 241, before an "a".
+priv fn eci_of(codewords: [u8]) -> Option<u32> {
+    let data: Vec<u8> = [241]
+    for c in codewords { data.push(c) }
+    data.push(98)
+    let .Some(f) = dm_text(data) else { return .None }
+    assert same_bytes(f.data, "a")
+    .Some(f.eci)
+}
+
+test "Data Matrix ECI numbers of three bytes" {
+    assert eci_of([192, 1, 1]) == .Some(16383)
+    assert eci_of([192, 2, 1]) == .Some(16637)
+    assert eci_of([192, 15, 62]) == .Some(20000)
+    assert eci_of([204, 84, 143]) == .Some(811799)
+    assert eci_of([207, 63, 129]) == .Some(999999)
+    assert dm_text([98, 241, 192]) is .None
+    assert dm_text([98, 241, 192, 1]) is .None
+    assert eci_of([208, 1, 1]) is .None
+    assert eci_of([192, 0, 1]) is .None
+    assert eci_of([192, 255, 1]) is .None
+    assert eci_of([192, 1, 0]) is .None
+    assert eci_of([192, 1, 255]) is .None
+}
+
 test "Data Matrix Text and X12 characters, shifts and refusals" {
     // Text: "a", shift 2 "!", shift 3 "A", shift 2 upper shift "b", then unlatch.
     let .Some(a) = dm_text(triplets(239, [14, 1, 0, 2, 1, 1, 30, 15, 3])) else { assert false; return }

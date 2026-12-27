@@ -3,7 +3,7 @@ id: BD-004
 title: Read three-byte ECI numbers in Data Matrix correctly
 area: src
 priority: P3
-status: todo
+status: done
 depends_on: [BD-003]
 required_context: [src/AGENTS.md, src/datamatrix.blood, src/decode_tests.blood]
 optional_context: []
@@ -73,3 +73,12 @@ BD-003
 - `node scripts/agent-check.mjs blood maintainability wasm`
 
 ## Decision/Outcome
+
+- `dm_eci` in `src/datamatrix.blood` reads the third codeword and uses the formula above. It returns `.None`
+  for a first codeword above 207, a second or third outside 1 to 254, and data that ends early.
+- A refused ECI number refuses the whole symbol: `dm_text` returns `.None`. Before, such a symbol gave text with
+  a wrong number.
+- The new test failed on the old code. It covers the three-codeword rows and the refusals; the rows for 126, 127
+  and 16382 were already in the test for one and two bytes.
+- Left out: one- and two-codeword numbers get no range check, because their results must not change. A second
+  codeword of 0 or 255, or a first of 0, is still accepted there.
