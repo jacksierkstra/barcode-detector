@@ -21,7 +21,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 // ---- CONFIG ---------------------------------------------------------------------------------
 /** A backticked token starting with one of these is checked as a repo path. Use real top-level dirs. */
-const PATH_ROOTS = ["src/", "test/", "scripts/", "docs/", ".claude/"];
+const PATH_ROOTS = ["src/", "lib/", "test/", "scripts/", "docs/", ".claude/"];
 /** Folders searched for nested agent docs (`AGENTS.md`). */
 const AGENT_DOC_ROOTS = ["src"];
 /** Docs never scanned. */

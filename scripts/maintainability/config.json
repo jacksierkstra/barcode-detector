@@ -6,11 +6,11 @@
     { "signal": "Blood: parameters per function", "max": 5, "enforcedBy": "blood-metrics.mjs (third argument), measured by blood map", "why": "Long parameter lists invite wrong argument order. One more than usual, because image code passes coordinates." },
     { "signal": "Blood: file length", "max": 400, "enforcedBy": "file-length.mjs (first argument)", "why": "Large files cost every task that opens them; they usually hide two modules." },
     { "signal": "Blood: dead code", "max": 0, "enforcedBy": "blood-metrics.mjs, measured by blood lint --dead", "why": "Unused definitions are slop agents copy as if they were live patterns." },
-    { "signal": "JS: complexity per function", "max": 15, "enforcedBy": "eslint.config.mjs (complexity)", "why": "Same limit and metric as Blood. eslint-plugin-sonarjs was left out: 57 MB for one shipped JS file." },
-    { "signal": "JS: function length", "max": 60, "enforcedBy": "eslint.config.mjs (max-lines-per-function)", "why": "A function longer than a screen is read partially and changed wrongly." },
-    { "signal": "JS: file length", "max": 400, "enforcedBy": "eslint.config.mjs (max-lines)", "why": "The wrapper is meant to stay thin." },
-    { "signal": "JS: parameters per function", "max": 4, "enforcedBy": "eslint.config.mjs (max-params)", "why": "Long parameter lists invite wrong argument order; pass an object." },
-    { "signal": "JS: nesting", "max": 4, "enforcedBy": "eslint.config.mjs (max-depth)", "why": "Deep nesting hides which conditions hold; return early instead." },
+    { "signal": "TypeScript: complexity per function", "max": 15, "enforcedBy": "eslint.config.mjs (complexity)", "why": "Same limit and metric as Blood. eslint-plugin-sonarjs was left out: 57 MB for a handful of files." },
+    { "signal": "TypeScript: function length", "max": 60, "enforcedBy": "eslint.config.mjs (max-lines-per-function)", "why": "A function longer than a screen is read partially and changed wrongly." },
+    { "signal": "TypeScript: file length", "max": 400, "enforcedBy": "eslint.config.mjs (max-lines)", "why": "Same limit as Blood: a larger file usually hides two modules." },
+    { "signal": "TypeScript: parameters per function", "max": 4, "enforcedBy": "eslint.config.mjs (max-params)", "why": "Long parameter lists invite wrong argument order; pass an object." },
+    { "signal": "TypeScript: nesting", "max": 4, "enforcedBy": "eslint.config.mjs (max-depth)", "why": "Deep nesting hides which conditions hold; return early instead." },
     { "signal": "duplication", "max": "5% total, no new clones", "enforcedBy": "jscpd (Blood is read with the Rust tokenizer)", "why": "Copies drift apart; one fix lands in one of them." }
   ],
   "signals": [
@@ -30,14 +30,14 @@
     {
       "name": "js-metrics",
       "cmd": "npx",
-      "args": ["--no", "--", "eslint", "--config", "scripts/maintainability/eslint.config.mjs", "--no-inline-config", "--format", "json", "index.js"],
+      "args": ["--no", "--", "eslint", "--config", "scripts/maintainability/eslint.config.mjs", "--no-inline-config", "--format", "json", "lib"],
       "parser": "eslint-json",
       "fix": "Run `npm ci`."
     },
     {
       "name": "duplication",
       "cmd": "npx",
-      "args": ["--no", "--", "jscpd", "src", "index.js", "--formats-exts", "rust:blood", "--reporters", "json", "--output", "{tmp}", "--silent"],
+      "args": ["--no", "--", "jscpd", "src", "lib", "--formats-exts", "rust:blood", "--reporters", "json", "--output", "{tmp}", "--silent"],
       "reportFile": "{tmp}/jscpd-report.json",
       "parser": "jscpd-json",
       "maxPercentage": 5,

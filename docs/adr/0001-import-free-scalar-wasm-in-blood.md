@@ -3,14 +3,14 @@ status: accepted
 ---
 # ADR-0001: One import-free, scalar WebAssembly module, written in Blood
 
-Scope: `src/`, `build.sh`, `package.blood`, `index.js`
+Scope: `src/`, `build.sh`, `package.blood`
 
 ## Decision
 
 - The detector is written in Blood and ships as a single `.wasm` file with no imports, called through one
   export, `bd_detect`.
 - The build has no SIMD, so it runs on engines that lack it.
-- The ES module around it targets browsers and JS runtimes. It has no dependencies.
+- The TypeScript layer around it (ADR-0002) targets browsers and JS runtimes. It has no dependencies.
 
 ## Why
 

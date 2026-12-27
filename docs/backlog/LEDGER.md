@@ -8,3 +8,4 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | BD-002 | Split qr_segments into one function per segment type | done | P2 |
 | BD-003 | Split dm_text and dm_triplets by encoding | done | P2 |
 | BD-004 | Read three-byte ECI numbers in Data Matrix correctly | done | P3 |
+| BD-005 | Offer an event-based scanner API in TypeScript | done | P1 |

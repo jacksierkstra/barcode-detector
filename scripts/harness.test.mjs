@@ -39,7 +39,7 @@ const SAMPLES = {
   ".scratch/notes.md": ALWAYS_ON,
   "src/decode_tests.blood": ORDER.filter((t) => ALWAYS_ON.includes(t) || ["blood", "maintainability"].includes(t)),
   "src/qr.blood": ORDER.filter((t) => ALWAYS_ON.includes(t) || ["blood", "maintainability", "wasm"].includes(t)),
-  "index.js": ORDER.filter((t) => ALWAYS_ON.includes(t) || ["maintainability", "wasm"].includes(t)),
+  "lib/scanner.ts": ORDER.filter((t) => ALWAYS_ON.includes(t) || ["maintainability", "wasm"].includes(t)),
   "test/render.mjs": ORDER.filter((t) => ALWAYS_ON.includes(t) || t === "wasm"),
   "scripts/agent-check.mjs": ORDER,
   ".claude/commands/x.md": ORDER,

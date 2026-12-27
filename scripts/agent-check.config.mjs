@@ -22,17 +22,18 @@ export const CHECKS = {
   maintainability: { needs: [BLOOD, "node_modules"], cmds: () => [[node, ["scripts/maintainability/ratchet.mjs"]]] },
   // The JS tests read dist/, which is not committed, so they always run on a fresh build.
   wasm: {
-    needs: [BLOOD],
+    needs: [BLOOD, "node_modules"],
     cmds: () => [
-      ["./build.sh", []],
-      [node, ["--test", "test/api.test.mjs", "test/decode.test.mjs"]],
+      ["npm", ["run", "build"]],
+      ["npx", ["--no", "--", "tsc", "-p", "test"]],
+      [node, ["--test", "test/api.test.mjs", "test/scanner.test.mjs", "test/decode.test.mjs"]],
     ],
   },
 };
 
 // Explicit-only: run when named, never by `auto` or `full`. Never add them to ALWAYS_ON or RULES.
 export const EXPLICIT = {
-  browser: { needs: [BLOOD, "chromium"], cmds: () => [["./build.sh", []], [node, ["test/browser.mjs"]]] },
+  browser: { needs: [BLOOD, "node_modules", "chromium"], cmds: () => [["npm", ["run", "build"]], [node, ["test/browser.mjs"]]] },
 };
 
 // Repo-wide inputs: always run in `auto`, never scoped. Keep these cheap. The engine adds its
@@ -52,11 +53,11 @@ export const RULES = [
   { re: /^\.scratch\//, targets: [], why: "owner scratch notes, not built" },
   { re: /^src\/[^/]+_tests\.blood$/, targets: ["blood", "maintainability"], why: "Blood tests are not in the module" },
   { re: /^src\/.*\.blood$/, targets: ["blood", "maintainability", "wasm"], why: "library source" },
-  { re: /^index\.(js|d\.ts)$/, targets: ["maintainability", "wasm"], why: "JS wrapper" },
+  { re: /^lib\/.*\.ts$/, targets: ["maintainability", "wasm"], why: "TypeScript library" },
   { re: /^test\//, targets: ["wasm"], why: "JS tests and fixtures" },
   { re: /^scripts\//, targets: FULL, why: "harness scripts" },
   { re: /^\.claude\//, targets: FULL, why: "harness commands" },
-  { re: /^(package\.blood|package\.json|package-lock\.json|build\.sh|\.gitignore)$/, targets: FULL, why: "shared build config" },
+  { re: /^(package\.blood|package\.json|package-lock\.json|tsconfig\.json|build\.sh|\.gitignore)$/, targets: FULL, why: "shared build config" },
 ];
 
 // Backlog briefs: when a change touches only briefs, `tasks` validates just those files.

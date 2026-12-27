@@ -2,8 +2,8 @@
 
 ## Project
 A barcode detector: a Blood library compiled to one WebAssembly file (`dist/barcode.wasm`, not
-committed), and a thin ES module (`index.js`) for browsers and Node. It must stay small, fast and free of
-dependencies. Usage, limits and layout: `README.md`.
+committed), and a small TypeScript layer (`lib/`) for browsers and Node. It must stay small, fast and free of
+runtime dependencies. Usage, limits and layout: `README.md`.
 
 ## Instruction priority
 1. This file
@@ -34,7 +34,8 @@ files you will change, and the verification command.
 ## Boundaries
 - The wasm module has no imports and no SIMD (`docs/adr/`; `test/api.test.mjs` enforces it).
 - Runtime dependencies stay at zero, in `package.blood` and `package.json` (`guardrails`).
-- Detection and decoding live in `src/`. `index.js` only turns sources into pixels and bytes into text.
+- Detection and decoding live in `src/`. `lib/` handles sources, scheduling, events and turning bytes
+  into text (ADR-0002).
 
 ## Generated files — never hand-edit
 | File | Regenerate with |
@@ -63,7 +64,7 @@ match wins; unmapped paths run everything) and always runs the cheap repo-wide c
 | --- | --- |
 | Blood tests only | `blood maintainability` |
 | Other `src/*.blood` files | `blood maintainability wasm` |
-| `index.js`, `index.d.ts` | `maintainability wasm` |
+| `lib/` | `maintainability wasm` |
 | `test/` | `wasm` |
 | Briefs | `tasks` |
 | Docs | `structure` |
@@ -71,7 +72,8 @@ match wins; unmapped paths run everything) and always runs the cheap repo-wide c
 | `scripts/`, `.claude/` | `harness-tests` |
 
 Explicit-only (never run by `auto` or `full`): `browser`, after a change to how
-`index.js` reads images, video or streams (needs Chromium). For speed claims, run `npm run bench` on an idle machine.
+`lib/` reads images, video or streams, or to the worker (needs Chromium). For speed claims, run
+`npm run bench` on an idle machine.
 
 `auto` rule table, generated from `RULES` in `scripts/agent-check.config.mjs`. After changing `RULES`,
 replace it with the output of `node scripts/agent-check.mjs --print-rules`; the always-on
@@ -87,11 +89,11 @@ replace it with the output of `node scripts/agent-check.mjs --print-rules`; the 
 | `^\.scratch\/` | always-on only | owner scratch notes, not built |
 | `^src\/[^/]+_tests\.blood$` | `blood`, `maintainability` | Blood tests are not in the module |
 | `^src\/.*\.blood$` | `blood`, `maintainability`, `wasm` | library source |
-| `^index\.(js\|d\.ts)$` | `maintainability`, `wasm` | JS wrapper |
+| `^lib\/.*\.ts$` | `maintainability`, `wasm` | TypeScript library |
 | `^test\/` | `wasm` | JS tests and fixtures |
 | `^scripts\/` | everything | harness scripts |
 | `^\.claude\/` | everything | harness commands |
-| `^(package\.blood\|package\.json\|package-lock\.json\|build\.sh\|\.gitignore)$` | everything | shared build config |
+| `^(package\.blood\|package\.json\|package-lock\.json\|tsconfig\.json\|build\.sh\|\.gitignore)$` | everything | shared build config |
 <!-- END:agent-check-rules -->
 
 There is no CI. If one is added, it runs the raw commands from `CHECKS`, never `agent-check`.

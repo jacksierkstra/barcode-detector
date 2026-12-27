@@ -3,10 +3,12 @@
   "generatedBy": "node scripts/guardrails/check.mjs --update",
   "entries": [
     "dev:eslint",
-    "dev:jscpd"
+    "dev:jscpd",
+    "dev:typescript"
   ],
   "approvedBy": {
     "dev:eslint": "BD-001",
-    "dev:jscpd": "BD-001"
+    "dev:jscpd": "BD-001",
+    "dev:typescript": "BD-005"
   }
 }

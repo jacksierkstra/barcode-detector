@@ -23,7 +23,7 @@ Blood is new and changes fast, so do not write it from memory. `blood guide` has
 
 ## Contracts with other files
 
-- Format ids and the record layout in `src/root.blood` are read by `index.js` (`FORMATS`, `readResults`).
+- Format ids and the record layout in `src/root.blood` are read by `lib/wasm.ts` (`FORMATS`, `readResults`).
   Change both sides together.
 - Every decoder verifies a checksum or error correction before it reports. A misread is worse than a miss.
 

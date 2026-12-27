@@ -110,7 +110,7 @@ const CONFIG = {
   implementerRules: [
     "Before writing Blood code, read src/AGENTS.md. Look syntax up with `blood guide`; do not write it from memory.",
     "The blood command may not be on PATH: it is in ~/.blood/bin.",
-    "Format ids and the record layout live in both src/root.blood and index.js. Change both sides together.",
+    "Format ids and the record layout live in both src/root.blood and lib/wasm.ts. Change both sides together.",
     "Never widen beyondReach in test/decode.test.mjs or weaken a distortion to make a decode test pass.",
   ],
   // Generated files the implementer and docs agent must never hand-edit.
@@ -143,7 +143,7 @@ const CONFIG = {
   // dead-code and duplication tools. Never a fixer. Empty: the agent finds leftovers by reading.
   cleanupTools: [
     "blood lint --dead",
-    "npx --no -- jscpd src index.js --formats-exts rust:blood --silent --reporters consoleFull",
+    "npx --no -- jscpd src lib --formats-exts rust:blood --silent --reporters consoleFull",
   ],
 };
 // Cheap model for the roles that only run commands and report raw output (snapshot, stage,

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { availableParallelism } from 'node:os'
 import { describe, test } from 'node:test'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
-import { createDetector } from '../index.js'
+import { createDetector } from '../dist/index.js'
 import { fixtures, render } from './render.mjs'
 
 const conditions = {

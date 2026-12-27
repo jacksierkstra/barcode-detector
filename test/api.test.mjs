@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { createDetector, Detector } from '../index.js'
+import { createDetector, Detector } from '../dist/index.js'
 import { clutter, fixtures, random, render } from './render.mjs'
 
 const wasm = readFileSync(new URL('../dist/barcode.wasm', import.meta.url))
@@ -156,22 +156,52 @@ test('memory stops growing', async () => {
   }
 })
 
-test('scan follows a stream, skips stale frames, closes them all and stops on abort', async () => {
-  const f = pick('ean_13')
-  let opened = 0, closed = 0
-  const frame = () => (opened++, { ...render(f, { scale: 2 }), close: () => closed++ })
-  const stream = new ReadableStream({ async pull(c) { await new Promise((r) => setTimeout(r, 2)); c.enqueue(frame()) } })
-  const stop = new AbortController()
-  let seen = 0
-  for await (const codes of detector.scan(stream, { signal: stop.signal })) {
-    assert.equal(codes[0].text, f.text)
-    if (++seen === 5) stop.abort()
+test('a region is the only part examined, and corners stay in frame pixels', async () => {
+  const f = pick('qr_code')
+  const symbol = render(f, { scale: 4 })
+  const width = 900, height = 500, x0 = 550, y0 = 250
+  for (const channels of [1, 4]) {
+    const data = new Uint8Array(width * height * channels).fill(255)
+    symbol.data.forEach((v, i) => {
+      const at = ((y0 + Math.floor(i / symbol.width)) * width + x0 + (i % symbol.width)) * channels
+      data.fill(v, at, at + Math.min(channels, 3))
+    })
+    const image = { data, width, height, channels }
+    const right = { x: 0.5, y: 0.4, width: 0.5, height: 0.6 }
+    for (const options of [{ region: right }, { maxSize: 450 }, { region: right, maxSize: 300 }]) {
+      const [code] = await detector.detect(image, options)
+      assert.equal(code?.text, f.text, JSON.stringify(options))
+      code.cornerPoints.forEach((p, i) => assert.ok(Math.hypot(p.x - symbol.corners[i].x - x0, p.y - symbol.corners[i].y - y0) < 4, `corner ${i}`))
+    }
+    assert.deepEqual(await detector.detect(image, { region: { x: 0, y: 0, width: 0.5, height: 1 } }), [])
   }
-  assert.equal(seen, 5)
-  await new Promise((r) => setTimeout(r, 20))
-  assert.ok(opened - closed <= 1, `${opened} opened, ${closed} closed`) // One may still sit in the stream's own queue.
-  const finite = new ReadableStream({ start(c) { c.enqueue(render(f)); c.close() } })
-  assert.equal((await Array.fromAsync(detector.scan(finite))).length, 1)
-  const broken = new ReadableStream({ start(c) { c.error(new Error('camera gone')) } })
-  await assert.rejects(Array.fromAsync(detector.scan(broken)), /camera gone/)
+})
+
+test('extreme shapes survive a region and shrinking', async () => {
+  for (const [width, height] of [[1, 1], [1, 500], [500, 1], [7, 3]]) {
+    const image = { data: new Uint8Array(width * height).fill(200), width, height }
+    for (const maxSize of [1, 2, 3, 1000]) {
+      assert.deepEqual(await detector.detect(image, { maxSize, region: { x: 0.99, y: 0.99, width: 0.01, height: 0.01 } }), [])
+      assert.deepEqual(await detector.detect(image, { maxSize }), [])
+    }
+  }
+})
+
+test('impossible regions and sizes are refused', async () => {
+  const image = render(pick('ean_8'))
+  for (const region of [{ x: 0.5, y: 0, width: 0.6, height: 1 }, { x: -0.1, y: 0, width: 1, height: 1 }, { x: 0, y: 0, width: 0, height: 1 }, { x: 0 }]) {
+    await assert.rejects(detector.detect(image, { region }), RangeError)
+  }
+  for (const maxSize of [0, -1, NaN]) await assert.rejects(detector.detect(image, { maxSize }), RangeError)
+})
+
+test('a closed detector refuses to detect', async () => {
+  const own = await createDetector({ wasm })
+  assert.equal((await own.detect(render(pick('ean_8')))).length, 1)
+  own.close()
+  await assert.rejects(own.detect(render(pick('ean_8'))), /closed/)
+})
+
+test('a worker is refused where there is none', async () => {
+  await assert.rejects(createDetector({ worker: true }), TypeError)
 })

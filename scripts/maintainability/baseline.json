@@ -24,8 +24,6 @@
     "blood-metrics | blood/size | src/datamatrix.blood | barcode.dm_codewords has # expressions, maximum #": 1,
     "blood-metrics | blood/size | src/image.blood | barcode.binarize has # expressions, maximum #": 1,
     "blood-metrics | blood/size | src/qr.blood | barcode.read_qr has # expressions, maximum #": 1,
-    "blood-metrics | blood/size | src/rs.blood | barcode.Field.repair has # expressions, maximum #": 1,
-    "js-metrics | complexity | index.js | Private method #draw has a complexity of #. Maximum allowed is #.": 1,
-    "js-metrics | complexity | index.js | Private method #run has a complexity of #. Maximum allowed is #.": 1
+    "blood-metrics | blood/size | src/rs.blood | barcode.Field.repair has # expressions, maximum #": 1
   }
 }

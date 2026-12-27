@@ -1,43 +1,88 @@
 # barcode-detector
 
 A small barcode reader written in [Blood](https://github.com/anomalyco/blood) and compiled to
-WebAssembly. One 76 KB file (34 KB gzipped) with no imports, no SIMD and no dependencies, plus a thin
-ES module for browsers and Node.
+WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 76 KB
+(33 KB gzipped) with no imports and no SIMD; the compiled TypeScript adds 9 KB gzipped. No dependencies.
 
 Reads **EAN-13, EAN-8, UPC-A, Code 128 / GS1-128, QR Code** and **Data Matrix** (ECC 200), several per
 image, in any quarter turn (2D codes at any angle), mirrored or not.
 
-## Use
+## Scan a camera or video
 
-```js
-import { createDetector } from 'barcode-detector'
+```ts
+import { BarcodeFormat, createDetector, EventType, ScanMode, Scanner, StopReason } from 'barcode-detector'
 
-const detector = await createDetector() // or pass a URL, bytes, Response or WebAssembly.Module
+const detector = await createDetector({ worker: true })
+const scanner = new Scanner(detector, { mode: ScanMode.Single, formats: [BarcodeFormat.Ean13], timeout: 10_000 })
 
-// ImageData, canvas, <img>, <video>, ImageBitmap, VideoFrame, Blob, or raw { data, width, height }
-const codes = await detector.detect(image, { formats: ['ean_13', 'data_matrix'] })
-// [{ format: 'ean_13', text: '4006381333931', bytes, gs1: false, cornerPoints: [{ x, y }, …] }]
+scanner.addEventListener(EventType.Detect, ({ barcodes }) => console.log(barcodes[0].text))
+scanner.addEventListener(EventType.Error, ({ error }) => console.error(error))
+scanner.addEventListener(EventType.Stop, ({ reason }) => {
+  if (reason === StopReason.Timeout) console.log('nothing found')
+  camera.getTracks().forEach((track) => track.stop())
+})
 
-// A camera MediaStream, a playing <video>, or a ReadableStream of any of the above
-const stop = new AbortController()
-for await (const codes of detector.scan(cameraStream, { signal: stop.signal })) {
-  console.log(codes[0].text)
-  stop.abort()
-}
+const camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+scanner.start(camera)
 ```
 
-`scan` yields only frames that contain a code and skips stale frames. Leave out `formats` to look for
-everything; naming fewer is faster. Node has no built-in picture decoder, so pass it raw pixels:
-grey or RGBA bytes, with an optional `stride`.
+`start` takes a camera `MediaStream`, a `<video>`, a `ReadableStream` of images, or one image. The scanner never
+opens or stops the camera. While the page is hidden, the browser delivers no video frames, so scanning a camera or
+video pauses; `timeout` keeps running. A stopped scanner can start again, with any source. `detector.close()` ends the worker
+and frees the memory.
+
+| Mode | Behaviour |
+|---|---|
+| `ScanMode.Continuous` (default) | Goes on until the source ends, the timeout passes or you call `stop()` |
+| `ScanMode.Single` | Stops at the first frame with a barcode |
+
+| Event | Field | Fires |
+|---|---|---|
+| `EventType.Detect` | `barcodes` | Continuous: when barcodes come into view, once per appearance. Single: once, with all barcodes of the frame |
+| `EventType.Frame` | `barcodes`, `duration` | After every examined frame, also without barcodes. Use it to draw an overlay |
+| `EventType.Error` | `error` | When the source or detector fails. `Stop` follows |
+| `EventType.Stop` | `reason` | Once per run, with a `StopReason`: `Found`, `Ended`, `Timeout`, `Stopped` or `Error` |
+
+In continuous mode a barcode counts as gone after `repeatAfter` ms (default 1000) out of view. Two labels with the
+same format and text count as one in `Detect`; `Frame` has both.
+
+## Read one image
+
+```ts
+// ImageData, canvas, <img>, <video>, ImageBitmap, VideoFrame, Blob, or raw { data, width, height }
+const barcodes = await detector.detect(image, { formats: [BarcodeFormat.Ean13] })
+// [{ format: 'ean_13', text: '4006381333931', bytes, gs1: false, cornerPoints: [{ x, y }, …] }]
+```
+
+`cornerPoints` are pixels of the original frame, whatever the options. Node has no built-in picture decoder, so
+pass it raw pixels: grey or RGBA bytes, with an optional `stride`.
+
+`lib/types.ts` documents every option. `createDetector({ wasm })` takes a URL, bytes, a `Response` or a
+`WebAssembly.Module` when `barcode.wasm` is not next to the script.
+
+## Save resources
+
+All but `maxFps` and `worker` also work on `detect`.
+
+| Option | Effect |
+|---|---|
+| `maxFps` (default 15) | Half the frames is half the work |
+| `region` | Examines only a part, in fractions: `{ x: 0, y: 0.25, width: 1, height: 0.5 }` |
+| `maxSize` | Shrinks frames to this many pixels on the longest side. Keep at least 2.5 pixels per module (the narrowest bar or square); below that, codes get missed |
+| `formats` | 1D, QR and Data Matrix each cost time. One 1D format costs as much as all four |
+| `worker: true` | Same work, but off the page's thread, so the page stays smooth. Browsers only |
+
+A lower camera resolution in `getUserMedia` saves more than `maxSize`, because the smaller frame is also cheaper to
+read.
 
 ## Build and test
 
 Needs Blood 0.0.25, clang 16+ and `wasm-ld` (or Rust, whose bundled linker `build.sh` finds).
 
 ```sh
-./build.sh               # dist/barcode.wasm
-npm ci                   # analysers for `node scripts/agent-check.mjs full`; nothing else needs them
-npm test                 # unit tests, build, 221 symbols under 18 distortions, API tests
+npm ci                   # TypeScript and the analysers
+npm run build            # dist/: barcode.wasm, ES modules and type declarations
+npm test                 # unit tests, build, type checks, 221 symbols under 18 distortions, API and scanner tests
 npm run test:browser     # every browser source in headless Chromium, with a fake camera
 npm run bench
 node test/fixtures/generate.mjs   # rewrite the fixtures (needs zint)
@@ -53,6 +98,15 @@ Median milliseconds for a cluttered 1280×720 grey frame, Node 26 on an arm64 Li
 | QR only | 2.5 |
 | Data Matrix only | 3.5 |
 | all | 5–6 |
+
+All formats, by frame size and option. `region` is the middle quarter of the frame, `maxSize` half its width:
+
+| Frame | ms | `region` | `maxSize` |
+|---|---:|---:|---:|
+| 1280×720 grey | 4.8 | 3.4 | 3.3 |
+| 1920×1080 grey | 9.0 | 4.5 | 5.2 |
+| 1920×1080 RGBA | 11.9 | 5.3 | 7.5 |
+| 3840×2160 RGBA | 38.8 | 12.3 | 23.7 |
 
 `OPT=2 ./build.sh` trades a larger file for slightly faster detection.
 
@@ -80,6 +134,9 @@ It returns the number of records in `out`, `-1` for bad arguments or `-2` if `ou
 
 `src/image.blood` thresholds the image; `linear`, `qr` and `datamatrix` find and decode;
 `grid` (perspective sampling), `rs` (Reed-Solomon) and `util` are shared; `root` is the export.
+
+In `lib/`, `scanner` runs the modes and events, `frames` follows live sources, `pixels` turns a source into pixels,
+`wasm` calls the module, and `worker-detector` and `worker` are the two sides of the worker.
 
 ## License
 

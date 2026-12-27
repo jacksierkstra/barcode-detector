@@ -6,7 +6,7 @@ allowed-tools: Read, Grep, Glob, Edit, Bash(git log:*), Bash(git blame:*), Bash(
 
 # /docs-cleanup
 
-Scope: $ARGUMENTS (if empty: `README.md`, root and nested `AGENTS.md`, and comments in `src/`, `index.js`, `index.d.ts`, `build.sh` and `test/`).
+Scope: $ARGUMENTS (if empty: `README.md`, root and nested `AGENTS.md`, and comments in `src/`, `lib/`, `build.sh` and `test/`).
 
 Never in scope, whatever the argument: generated files (listed under "Generated files" in
 AGENTS.md), backlog briefs and the ledger (`docs/backlog/` — briefs record what was true when
