@@ -1,0 +1,37 @@
+// Regenerates fixtures.json with zint, which prints each symbol as a grid of modules.
+import { execFileSync } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+
+const ascii = (n) => Array.from({ length: n }, (_, i) => String.fromCharCode(33 + ((i * 7) % 90))).join('')
+const digits = (n) => Array.from({ length: n }, (_, i) => (i * 7 + 3) % 10).join('')
+
+const cases = [
+  ['ean_13', 'EANX', '4006381333931'], ['ean_13', 'EANX', '9780201379624'], ['ean_13', 'EANX', '8712345678906'],
+  ['ean_8', 'EANX', '96385074'], ['ean_8', 'EANX', '73513537'], ['ean_8', 'EANX', '00012348'],
+  ['upc_a', 'UPCA', '036000291452'], ['upc_a', 'UPCA', '012345678905'],
+  ['code_128', 'CODE128', 'Hello, World!'], ['code_128', 'CODE128', '1234567890'], ['code_128', 'CODE128', 'AB\tcd12345678ef'],
+  ['code_128', 'CODE128', 'Größe é'], ['code_128', 'CODE128', ascii(60)],
+  ['code_128', 'GS1_128', '[00]387123450000000012'], ['code_128', 'GS1_128', '[01]09501101530003[10]ABC123[17]251231'],
+  ['qr_code', 'QRCODE', '12345678'], ['qr_code', 'QRCODE', 'HELLO WORLD $%*+-./:'], ['qr_code', 'QRCODE', 'https://example.com/?q=barcode'],
+  ['qr_code', 'QRCODE', 'Größe é'], ['qr_code', 'QRCODE', '日本語テキスト'], ['qr_code', 'QRCODE', 'Ünï – €uro 😀', '--eci=26'],
+  ['qr_code', 'QRCODE', '[01]09501101530003[10]AB%123[17]251231', '--gs1'],
+  ['data_matrix', 'DATAMATRIX', 'Hello'], ['data_matrix', 'DATAMATRIX', '1234567890'], ['data_matrix', 'DATAMATRIX', 'ALL CAPS C40 TEXT 123'],
+  ['data_matrix', 'DATAMATRIX', 'lower case text encodation'], ['data_matrix', 'DATAMATRIX', 'X12*DATA>A1B2C3D4*E5F6'],
+  ['data_matrix', 'DATAMATRIX', 'EDIFACT:@UNB+UNOA+1234.:?<'], ['data_matrix', 'DATAMATRIX', 'Größe é üöäßñ'],
+  ['data_matrix', 'DATAMATRIX', '[01]09501101530003[10]ABC123[17]251231', '--gs1'],
+]
+for (let v = 1; v <= 40; v++) for (const ec of [1, 2, 3, 4]) cases.push(['qr_code', 'QRCODE', `v${v} ec${ec} ${ascii(v)}`.slice(0, v < 3 ? 7 : 99), `--vers=${v}`, `--secure=${ec}`])
+for (let v = 1; v <= 30; v++) cases.push(['data_matrix', 'DATAMATRIX', v < 25 ? digits(v < 3 ? 5 : v * 4) : digits(6), `--vers=${v}`])
+cases.push(['qr_code', 'QRCODE', digits(7000), '--vers=40', '--secure=1'])
+
+const gs1Text = (text) => text.replace(/\[(\d+)\]/g, (_, ai, at) => (at && /\[10\][^[]*$/.test(text.slice(0, at)) ? '\x1d' : '') + ai)
+const fixtures = cases.map(([format, symbology, data, ...options]) => {
+  const args = [`--barcode=${symbology}`, ...options, '--dump', `--data=${format === 'ean_8' ? data.slice(0, 7) : data}`] // zint adds the check digit
+  const out = execFileSync('zint', args, { encoding: 'utf8' }).trim().split('\n')
+  // Hex digits, four modules each; 1D symbols repeat (or extend) one row, so the first is enough.
+  const rows = out.map((line) => line.replaceAll(' ', ''))
+  const gs1 = symbology === 'GS1_128' || options.includes('--gs1')
+  return { format, text: gs1 ? gs1Text(data) : data, gs1, label: [symbology, ...options].join(' '), rows: /^(ean|upc|code)/.test(format) ? [rows[0]] : rows }
+})
+writeFileSync(new URL('./fixtures.json', import.meta.url), '[\n' + fixtures.map((f) => JSON.stringify(f)).join(',\n') + '\n]\n')
+console.log(`${fixtures.length} fixtures`)

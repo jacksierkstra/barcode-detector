@@ -1,0 +1,69 @@
+namespace barcode
+
+/// Format ids in results. A request mask has bit `1 << id` set per wanted format.
+const ID_EAN_13: u8 = 0
+const ID_EAN_8: u8 = 1
+const ID_UPC_A: u8 = 2
+const ID_CODE_128: u8 = 3
+const ID_QR: u8 = 4
+const ID_DATA_MATRIX: u8 = 5
+const EAN_13: u32 = 1
+const EAN_8: u32 = 2
+const UPC_A: u32 = 4
+const CODE_128: u32 = 8
+const QR: u32 = 16
+const DATA_MATRIX: u32 = 32
+
+const FLAG_GS1: u8 = 1
+const FLAG_KANJI: u8 = 2
+const NO_ECI: u32 = 0xFFFF_FFFF
+
+const BAD_ARGUMENT: i32 = -1
+const OUTPUT_FULL: i32 = -2
+const MAX_PIXELS: u64 = 67_108_864
+const HEADER: u64 = 44
+
+/// A decoded symbol. Corners run clockwise from the symbol's own top left (1D: the image's).
+pub struct Found { format: u8, flags: u8, eci: u32, data: Vec<u8>, corners: [Point; 4] }
+
+pub fn detect(b: Bitmap, formats: u32) -> Vec<Found> {
+    let out: Vec<Found> = []
+    if formats & (EAN_13 | EAN_8 | UPC_A | CODE_128) != 0 { find_linear(b, formats, mut out) }
+    if formats & QR != 0 { find_qr(b, mut out) }
+    if formats & DATA_MATRIX != 0 { find_data_matrix(b, mut out) }
+    out
+}
+
+/// Finds every symbol in a frame. `channels` is 1 (grey) or 4 (RGBA). Returns the number of records
+/// written to `out`, -1 for bad arguments or -2 when `out` is too small. A record is little-endian:
+/// format u8, flags u8, 0 u16, ECI u32, x and y f32 for four corners, length u32, then the payload
+/// padded to four bytes.
+@export("bd_detect")
+pub fn bd_detect(pixels: [u8], width: u32, height: u32, stride: u32, channels: u32, formats: u32, mut out: [u8]) -> i32 {
+    let w = width.to_u64()
+    let h = height.to_u64()
+    let row = w * channels.to_u64()
+    if w == 0 || h == 0 || w * h > MAX_PIXELS || (channels != 1 && channels != 4) { return BAD_ARGUMENT }
+    if stride.to_u64() < row || pixels.len() < stride.to_u64() * (h - 1) + row { return BAD_ARGUMENT }
+    let found = {
+        let luma = to_luma(pixels, w, h, stride.to_u64(), channels.to_u64())
+        detect(binarize(luma, w, h), formats)
+    }
+    let bytes: Vec<u8> = []
+    for f in found {
+        bytes.push(f.format)
+        bytes.push(f.flags)
+        bytes.push_u16_le(0)
+        bytes.push_u32_le(f.eci)
+        for p in f.corners {
+            bytes.push_u32_le(p.x.to_f32().to_bits())
+            bytes.push_u32_le(p.y.to_f32().to_bits())
+        }
+        bytes.push_u32_le(f.data.len().to_u32())
+        bytes.push_bytes(f.data)
+        while bytes.len() % 4 != 0 { bytes.push(0) }
+    }
+    if bytes.len() > out.len() { return OUTPUT_FULL }
+    for i in 0..bytes.len() { out[i] = bytes[i] }
+    found.len().to_i32()
+}

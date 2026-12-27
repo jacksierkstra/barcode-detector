@@ -1,0 +1,5 @@
+{
+  "$comment": "Blood dependencies — closed set. No new dependency without owner approval (recorded in the task brief's Decision/Outcome).",
+  "generatedBy": "node scripts/guardrails/check.mjs --update",
+  "entries": []
+}

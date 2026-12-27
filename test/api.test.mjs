@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { createDetector, Detector } from '../index.js'
+import { clutter, fixtures, random, render } from './render.mjs'
+
+const wasm = readFileSync(new URL('../dist/barcode.wasm', import.meta.url))
+const detector = await createDetector()
+const pick = (format, n = 0) => fixtures.filter((f) => f.format === format)[n]
+const texts = (codes) => codes.map((c) => `${c.format} ${c.text}`).sort()
+
+test('the module needs no imports, and no SIMD', () => {
+  assert.deepEqual(WebAssembly.Module.imports(new WebAssembly.Module(wasm)), [])
+  const script = `new WebAssembly.Module(require('fs').readFileSync(process.argv[1])); console.log('ok')`
+  const flags = ['--no-experimental-wasm-simd', '--no-wasm-simd-opt'].filter((f) => {
+    try { execFileSync(process.execPath, [f, '-e', '0'], { stdio: 'pipe' }); return true } catch { return false }
+  })
+  assert.equal(execFileSync(process.execPath, [...flags, '-e', script, new URL('../dist/barcode.wasm', import.meta.url).pathname], { encoding: 'utf8' }).trim(), 'ok')
+  // Engines drop that flag over time, so look at the code too.
+  assert.ok(!usesV128(wasm), 'v128 locals or signatures')
+})
+
+/** Whether any signature or local is a v128 (0x7B). */
+function usesV128(b) {
+  let p = 8
+  const leb = () => { let r = 0, s = 0, x; do { x = b[p++]; r += (x & 127) * 2 ** s; s += 7 } while (x & 128); return r }
+  while (p < b.length) {
+    const id = b[p++], end = leb() + p
+    if (id === 1) for (let n = leb(); n--; ) { p++; for (let side = 0; side < 2; side++) for (let k = leb(); k--; ) if (b[p++] === 0x7b) return true }
+    if (id === 10) for (let n = leb(); n--; ) { const stop = leb() + p; for (let k = leb(); k--; ) { leb(); if (b[p++] === 0x7b) return true } p = stop }
+    p = end
+  }
+  return false
+}
+
+test('RGBA, padded rows and grey pixels give the same answer', async () => {
+  const f = pick('qr_code')
+  const { data, width, height } = render(f)
+  const rgba = new Uint8ClampedArray(width * height * 4)
+  data.forEach((v, i) => rgba.set([v, v, v, 255], i * 4))
+  const stride = width + 13
+  const padded = new Uint8Array(stride * height).fill(77)
+  for (let y = 0; y < height; y++) padded.set(data.subarray(y * width, (y + 1) * width), y * stride)
+  for (const image of [{ data, width, height }, { data: rgba, width, height }, { data: padded, width, height, stride, channels: 1 }]) {
+    assert.deepEqual(texts(await detector.detect(image)), [`qr_code ${f.text}`])
+  }
+  // Black ink on transparent paper.
+  data.forEach((v, i) => rgba.set([0, 0, 0, 255 - v], i * 4))
+  assert.equal((await detector.detect({ data: rgba, width, height }))[0]?.text, f.text)
+})
+
+test('several symbols in one frame, each at its place', async () => {
+  const width = 1200, height = 700
+  const data = new Uint8Array(width * height).fill(240)
+  const placed = [['qr_code', 1, 20, 20], ['data_matrix', 2, 500, 40], ['ean_13', 0, 20, 400], ['code_128', 0, 450, 400], ['qr_code', 0, 700, 40]]
+  for (const [format, n, x, y] of placed) {
+    const s = render(pick(format, n), { scale: 3 })
+    for (let r = 0; r < s.height; r++) data.set(s.data.subarray(r * s.width, (r + 1) * s.width), (y + r) * width + x)
+  }
+  const codes = await detector.detect({ data, width, height })
+  assert.deepEqual(texts(codes), placed.map(([f, n]) => `${f} ${pick(f, n).text}`).sort())
+  for (const [format, n, x, y] of placed) {
+    const found = codes.find((c) => c.format === format && c.text === pick(format, n).text)
+    const want = render(pick(format, n), { scale: 3 }).corners
+    const slack = /qr|matrix/.test(format) ? 3 : 6
+    found.cornerPoints.forEach((p, i) => assert.ok(Math.hypot(p.x - want[i].x - x, p.y - want[i].y - y) < slack, `${format} corner ${i}`))
+  }
+})
+
+test('only the requested formats are reported', async () => {
+  const image = render(pick('upc_a'))
+  assert.deepEqual(texts(await detector.detect(image, { formats: ['upc_a'] })), [`upc_a ${pick('upc_a').text}`])
+  assert.deepEqual(texts(await detector.detect(image, { formats: ['ean_13'] })), [`ean_13 0${pick('upc_a').text}`])
+  assert.deepEqual(await detector.detect(image, { formats: ['qr_code', 'ean_8'] }), [])
+  await assert.rejects(detector.detect(image, { formats: ['nope'] }), TypeError)
+})
+
+test('scenes without a symbol give nothing', async () => {
+  for (let seed = 1; seed <= 150; seed++) {
+    const rand = random(seed)
+    const width = 60 + (seed % 5) * 60, height = 60 + (seed % 7) * 40
+    const binary = seed % 2
+    const cell = 1 + (seed % 4)
+    const grid = new Uint8Array(width * height).map(() => (binary ? (rand() < 0.5 ? 0 : 255) : rand() * 256))
+    const data = new Uint8Array(width * height)
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data[y * width + x] = grid[Math.floor(y / cell) * width + Math.floor(x / cell)]
+    assert.deepEqual(texts(await detector.detect({ data, width, height })), [], `noise ${seed}`)
+  }
+  for (let seed = 1; seed <= 25; seed++) assert.deepEqual(texts(await detector.detect(clutter(800, 600, undefined, seed))), [], `clutter ${seed}`)
+  for (const value of [0, 128, 255]) assert.deepEqual(await detector.detect({ data: new Uint8Array(300 * 200).fill(value), width: 300, height: 200 }), [])
+})
+
+test('odd sizes and bad arguments do not trap', async () => {
+  for (const [width, height] of [[1, 1], [1, 500], [500, 1], [3, 3], [9, 17], [2000, 2]]) {
+    const rand = random(width * height)
+    assert.deepEqual(await detector.detect({ data: new Uint8Array(width * height).map(() => (rand() < 0.5 ? 0 : 255)), width, height }), [])
+  }
+  await assert.rejects(detector.detect({ data: new Uint8Array(10), width: 100, height: 100 }), RangeError)
+  await assert.rejects(detector.detect({ data: new Uint8Array(100), width: 10, height: 10, stride: 5, channels: 1 }), RangeError)
+  await assert.rejects(detector.detect({ data: new Uint8Array(100), width: 10, height: 10, channels: 3 }), RangeError)
+  await assert.rejects(detector.detect({}), TypeError)
+  assert.equal((await detector.detect(render(pick('ean_8'))))[0].text, pick('ean_8').text)
+})
+
+test('damaged symbols are repaired or ignored, never misread', async () => {
+  for (const format of ['qr_code', 'data_matrix']) {
+    let read = 0
+    for (let seed = 1; seed <= 60; seed++) {
+      const f = pick(format, seed % 6)
+      const image = render(f, { scale: 5 })
+      const rand = random(seed * 9973)
+      const size = 5 * (1 + (seed % 3))
+      const x0 = Math.floor(rand() * (image.width - size)), y0 = Math.floor(rand() * (image.height - size))
+      for (let y = y0; y < y0 + size; y++) image.data.fill(seed & 8 ? 0 : 255, y * image.width + x0, y * image.width + x0 + size)
+      for (const code of await detector.detect(image)) {
+        assert.equal(code.text, f.text)
+        read++
+      }
+    }
+    assert.ok(read >= 40, `${format}: only ${read} of 60 damaged symbols read`)
+  }
+})
+
+test('an output buffer that is too small is reported and then grown', async () => {
+  const e = new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).exports
+  e.__wasm_call_ctors?.()
+  const { data, width, height } = render(pick('qr_code'))
+  const input = e.blood_alloc(data.length, 16) >>> 0, output = e.blood_alloc(64, 16) >>> 0
+  new Uint8Array(e.memory.buffer).set(data, input)
+  assert.equal(e.bd_detect(input, data.length, width, height, width, 1, 63, output, 40), -2)
+  // Three times 7000 digits is more than the 16 KB the wrapper starts with.
+  const full = fixtures.find((f) => f.text.length === 7000)
+  const s = render(full, { scale: 2 })
+  const three = new Uint8Array(s.data.length * 3)
+  for (let i = 0; i < 3; i++) three.set(s.data, i * s.data.length)
+  const codes = await detector.detect({ data: three, width: s.width, height: s.height * 3 })
+  assert.deepEqual(codes.map((c) => c.text === full.text), [true, true, true])
+})
+
+test('memory stops growing', async () => {
+  let memory
+  const instance = WebAssembly.Instance
+  WebAssembly.Instance = class extends instance {
+    constructor(...args) { super(...args); memory = this.exports.memory }
+  }
+  try {
+    const own = new Detector(new WebAssembly.Module(wasm))
+    const frames = ['qr_code', 'data_matrix', 'ean_13', 'code_128'].map((f) => render(pick(f, 1), { width: 320, height: 240, scale: 2 }))
+    for (let i = 0; i < 200; i++) await own.detect(frames[i % 4])
+    const settled = memory.buffer.byteLength
+    for (let i = 0; i < 4000; i++) await own.detect(frames[i % 4])
+    assert.equal(memory.buffer.byteLength, settled)
+  } finally {
+    WebAssembly.Instance = instance
+  }
+})
+
+test('scan follows a stream, skips stale frames, closes them all and stops on abort', async () => {
+  const f = pick('ean_13')
+  let opened = 0, closed = 0
+  const frame = () => (opened++, { ...render(f, { scale: 2 }), close: () => closed++ })
+  const stream = new ReadableStream({ async pull(c) { await new Promise((r) => setTimeout(r, 2)); c.enqueue(frame()) } })
+  const stop = new AbortController()
+  let seen = 0
+  for await (const codes of detector.scan(stream, { signal: stop.signal })) {
+    assert.equal(codes[0].text, f.text)
+    if (++seen === 5) stop.abort()
+  }
+  assert.equal(seen, 5)
+  await new Promise((r) => setTimeout(r, 20))
+  assert.ok(opened - closed <= 1, `${opened} opened, ${closed} closed`) // One may still sit in the stream's own queue.
+  const finite = new ReadableStream({ start(c) { c.enqueue(render(f)); c.close() } })
+  assert.equal((await Array.fromAsync(detector.scan(finite))).length, 1)
+  const broken = new ReadableStream({ start(c) { c.error(new Error('camera gone')) } })
+  await assert.rejects(Array.fromAsync(detector.scan(broken)), /camera gone/)
+})

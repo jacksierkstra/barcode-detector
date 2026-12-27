@@ -1,0 +1,109 @@
+namespace barcode
+
+/// Appends `ecc` check bytes, the way an encoder would.
+priv fn protect(f: Field, data: [u8], ecc: u64, base: u64) -> Vec<u8> {
+    let generator: Vec<u8> = [1]
+    for i in 0..ecc {
+        // Multiply by (x + a^(i + base)), highest power first.
+        generator.push(0)
+        let k = generator.len() - 1
+        while k > 0 {
+            generator[k] = generator[k] ^ f.mul(generator[k - 1], f.exp[i + base])
+            k -= 1
+        }
+    }
+    let rest = data.to_vec()
+    for _ in 0..ecc { rest.push(0) }
+    for i in 0..data.len() {
+        let lead = rest[i]
+        for k in 0..generator.len() { rest[i + k] = rest[i + k] ^ f.mul(generator[k], lead) }
+    }
+    let out = data.to_vec()
+    out.push_bytes(rest.view_of()[data.len()..rest.len()])
+    out
+}
+
+test "Reed-Solomon repairs up to half the check bytes and refuses more" {
+    for base in 0..2u64 {
+        let f = Field.new(if base == 0 { 0x11D } else { 0x12D })
+        let good = protect(f, "The quick brown fox", 10, base)
+        for errors in 0..7u64 {
+            let block = good.clone()
+            for e in 0..errors { block[e * 4 + 1] = block[e * 4 + 1] ^ (e * 37 + 5).to_u8() }
+            let ok = f.repair(mut block, 10, base)
+            assert ok == (errors <= 5)
+            if ok { assert same_bytes(block, good) }
+        }
+    }
+}
+
+test "EAN check digits" {
+    assert ean_checksum_ok("4006381333931")
+    assert ean_checksum_ok("96385074")
+    assert !ean_checksum_ok("4006381333932")
+    assert !ean_checksum_ok("4006381339331")
+}
+
+test "Code 128 code sets, shift, FNC1 and FNC4" {
+    let out: Vec<u8> = []
+    assert code128_text([105, 102, 12, 34, 100, 33, 102, 65], mut out) == FLAG_GS1
+    assert same_bytes(out, "1234A\x1Da")
+    out.clear()
+    // B: "a", shift to A for a tab, "b", FNC4 once for e-acute (0xE9).
+    assert code128_text([104, 65, 98, 73, 66, 100, 73], mut out) == 0
+    assert out.len() == 4 && out[1] == 9 && out[2] == 'b' && out[3] == 0xE9
+}
+
+test "QR segments: known message, and every cut-off version of it" {
+    // Alphanumeric "HELLO WORLD", from ISO/IEC 18004.
+    let data: Vec<u8> = [0x20, 0x5B, 0x0B, 0x78, 0xD1, 0x72, 0xDC, 0x4D, 0x43, 0x40, 0xEC, 0x11]
+    let .Some(f) = qr_segments(data, 1) else { assert false; return }
+    assert same_bytes(f.data, "HELLO WORLD")
+    for n in 0..9u64 {
+        if qr_segments(data.slice(0, n), 1) is .Some(cut) { assert cut.data.len() == 0 }
+    }
+    // An unknown mode is refused.
+    assert qr_segments([0xF0, 0, 0], 1) is .None
+}
+
+test "random bytes never trap the text decoders" (seed: u64) {
+    let x = (seed * 2654435761 + 12345) % 2147483648
+    let accepted: u64 = 0
+    for _ in 0..400u64 {
+        let data: Vec<u8> = []
+        for _ in 0..1 + x % 40 {
+            x = (x * 1103515245 + 12345) % 2147483648
+            data.push((x >> 16).to_u8())
+        }
+        // Digits pack tightest, at three to ten bits; a macro adds nine bytes.
+        if dm_text(data) is .Some(f) {
+            accepted += 1
+            assert f.data.len() <= data.len() * 3 + 9
+        }
+        if qr_segments(data, 1 + x % 40) is .Some(f) { assert f.data.len() <= data.len() * 3 }
+    }
+    assert accepted > 0
+}
+
+test "Data Matrix text modes" {
+    let .Some(a) = dm_text([142, 164, 186, 129, 50]) else { assert false; return }
+    assert same_bytes(a.data, "123456")
+    // C40 "AIMAIM", then unlatch and ASCII "a".
+    let .Some(c) = dm_text([230, 91, 11, 91, 11, 254, 98]) else { assert false; return }
+    assert same_bytes(c.data, "AIMAIMa")
+    assert dm_text([0]) is .None
+    assert dm_text([250]) is .None
+}
+
+test "bd_detect refuses sizes that do not fit the buffer" {
+    let px = Vec.zeroed_u8(100)
+    let out = Vec.zeroed_u8(64)
+    let m = std.u32.MAX
+    assert bd_detect(px, 10, 10, 10, 1, 63, mut out.items.slice_mut(0, 64)) == 0
+    assert bd_detect(px, 0, 10, 10, 1, 63, mut out.items.slice_mut(0, 64)) == BAD_ARGUMENT
+    assert bd_detect(px, 10, 11, 10, 1, 63, mut out.items.slice_mut(0, 64)) == BAD_ARGUMENT
+    assert bd_detect(px, 10, 10, 9, 1, 63, mut out.items.slice_mut(0, 64)) == BAD_ARGUMENT
+    assert bd_detect(px, 5, 5, 20, 3, 63, mut out.items.slice_mut(0, 64)) == BAD_ARGUMENT
+    assert bd_detect(px, m, m, m, 4, 63, mut out.items.slice_mut(0, 64)) == BAD_ARGUMENT
+    assert bd_detect(px, 1, m, m, 1, 63, mut out.items.slice_mut(0, 64)) == BAD_ARGUMENT
+}

@@ -1,0 +1,595 @@
+namespace barcode
+
+/// ECC200 symbols: rows, columns, data rows and columns per region, data bytes, check bytes, blocks.
+const DM_SIZES: [[u64; 7]; 30] = [
+    [10, 10, 8, 8, 3, 5, 1], [12, 12, 10, 10, 5, 7, 1], [14, 14, 12, 12, 8, 10, 1],
+    [16, 16, 14, 14, 12, 12, 1], [18, 18, 16, 16, 18, 14, 1], [20, 20, 18, 18, 22, 18, 1],
+    [22, 22, 20, 20, 30, 20, 1], [24, 24, 22, 22, 36, 24, 1], [26, 26, 24, 24, 44, 28, 1],
+    [32, 32, 14, 14, 62, 36, 1], [36, 36, 16, 16, 86, 42, 1], [40, 40, 18, 18, 114, 48, 1],
+    [44, 44, 20, 20, 144, 56, 1], [48, 48, 22, 22, 174, 68, 1], [52, 52, 24, 24, 204, 84, 2],
+    [64, 64, 14, 14, 280, 112, 2], [72, 72, 16, 16, 368, 144, 4], [80, 80, 18, 18, 456, 192, 4],
+    [88, 88, 20, 20, 576, 224, 4], [96, 96, 22, 22, 696, 272, 4], [104, 104, 24, 24, 816, 336, 6],
+    [120, 120, 18, 18, 1050, 408, 6], [132, 132, 20, 20, 1304, 496, 8], [144, 144, 22, 22, 1558, 620, 10],
+    [8, 18, 6, 16, 5, 7, 1], [8, 32, 6, 14, 10, 11, 1], [12, 26, 10, 24, 16, 14, 1],
+    [12, 36, 10, 16, 22, 18, 1], [16, 36, 14, 16, 32, 24, 1], [16, 48, 14, 22, 49, 28, 1],
+]
+const C40_SHIFT2: str = "!\"#$%&'()*+,-./:;<=>?@[\\]^_"
+const MAX_BLOBS: u64 = 48
+
+/// A horizontal stretch of dark pixels, `x1` exclusive.
+@derive(Copy)
+priv struct Span { x0: i64, x1: i64, y: i64, blob: u64 }
+
+/// The bounding box of connected dark pixels, `x1` and `y1` exclusive.
+@derive(Copy)
+priv struct Blob { x0: i64, y0: i64, x1: i64, y1: i64 }
+
+pub fn find_data_matrix(b: Bitmap, mut out: Vec<Found>) {
+    let spans: Vec<Span> = []
+    let blobs = label(b, mut spans)
+    let shaped: Vec<u64> = []
+    let sizes: Vec<f64> = []
+    for i in 0..blobs.len() {
+        let w = blobs[i].x1 - blobs[i].x0
+        let h = blobs[i].y1 - blobs[i].y0
+        if w >= 8 && h >= 8 && w <= h * 8 && h <= w * 8 {
+            shaped.push(i)
+            sizes.push(-blobs[i].area().to_f64())
+        }
+    }
+    let order = [shaped[i] for i in ranked(sizes)]
+    order.truncate(std.num.min(order.len(), MAX_BLOBS))
+    let slot = Vec.filled<u64>(blobs.len(), MAX_BLOBS)
+    // The first and last dark pixel of each row of a blob: all its outline can need.
+    let rims: Vec<Vec<Span>> = []
+    for k in 0..order.len() {
+        slot[order[k]] = k
+        rims.push([])
+    }
+    for s in spans {
+        let k = slot[s.blob]
+        if k == MAX_BLOBS { continue }
+        let n = rims[k].len()
+        if n > 0 && rims[k][n - 1].y == s.y { rims[k][n - 1].x1 = s.x1 } else { rims[k].push(s) }
+    }
+    let field = Field.new(0x12D)
+    let first = out.len()
+    for k in 0..order.len() {
+        let box = blobs[order[k]]
+        let centre = Point { x: (box.x0 + box.x1).to_f64() / 2.0, y: (box.y0 + box.y1).to_f64() / 2.0 }
+        let seen = false
+        for f in out.view_of()[first..out.len()] { if inside(f.corners, centre) { seen = true } }
+        if seen { continue }
+        let shape = simplify(hull(rims[k]))
+        if read_blob(b, shape, spans, blobs, field) is .Some(f) { out.push(f) }
+    }
+}
+
+priv fn Blob.area(b: Blob) -> i64 { (b.x1 - b.x0) * (b.y1 - b.y0) }
+
+priv fn inside(q: [Point; 4], p: Point) -> bool {
+    let turns: u64 = 0
+    for i in 0..4u64 {
+        if cross(step_from(q[i], q[(i + 1) % 4], 1.0), step_from(q[i], p, 1.0)) > 0.0 { turns += 1 }
+    }
+    turns == 0 || turns == 4
+}
+
+/// Collects dark spans and joins those that touch, diagonals included.
+priv fn label(b: Bitmap, mut spans: Vec<Span>) -> Vec<Blob> {
+    let parent: Vec<u64> = []
+    let above: u64 = 0
+    let bits: [u8] = b.bits
+    let w = b.w.to_u64()
+    for y in 0..b.h.to_u64() {
+        let row = bits[y * w..y * w + w]
+        let begin = spans.len()
+        let p = above
+        let x: u64 = 0
+        while x < w {
+            if row[x] == 0 {
+                x += 1
+                continue
+            }
+            let x0 = x
+            while x < w && row[x] == 1 { x += 1 }
+            let me = spans.len()
+            let span = Span { x0: x0.to_i64(), x1: x.to_i64(), y: y.to_i64(), blob: 0 }
+            spans.push(span)
+            parent.push(me)
+            while p < begin && spans[p].x1 < span.x0 { p += 1 }
+            let q = p
+            while q < begin && spans[q].x0 <= span.x1 {
+                let r = root_of(mut parent, q)
+                let mine = root_of(mut parent, me)
+                if r < mine { parent[mine] = r } else { parent[r] = mine }
+                q += 1
+            }
+        }
+        above = begin
+    }
+    let blobs: Vec<Blob> = []
+    let index = Vec.filled<u64>(spans.len(), 0)
+    for i in 0..spans.len() {
+        // A root is always the earliest span of its blob, so its index is known by now.
+        let r = root_of(mut parent, i)
+        let s = spans[i]
+        if r == i {
+            index[i] = blobs.len()
+            blobs.push(Blob { x0: s.x0, y0: s.y, x1: s.x1, y1: s.y + 1 })
+        }
+        let k = index[r]
+        spans[i].blob = k
+        let box = blobs[k]
+        blobs[k] = Blob {
+            x0: std.num.min(box.x0, s.x0)
+            y0: box.y0
+            x1: std.num.max(box.x1, s.x1)
+            y1: s.y + 1
+        }
+    }
+    blobs
+}
+
+priv fn root_of(mut parent: Vec<u64>, i: u64) -> u64 {
+    let r = i
+    while parent[r] != r {
+        parent[r] = parent[parent[r]]
+        r = parent[r]
+    }
+    r
+}
+
+/// Convex hull of the pixels' outer corners, by monotone chain.
+priv fn hull(rim: Vec<Span>) -> Vec<Point> {
+    let p: Vec<Point> = []
+    for s in rim {
+        for y in [s.y.to_f64(), s.y.to_f64() + 1.0] {
+            p.push(Point { x: s.x0.to_f64(), y })
+            p.push(Point { x: s.x1.to_f64(), y })
+        }
+    }
+    let sorted = ranked([q.y * 134217728.0 + q.x for q in p])
+    let out: Vec<Point> = []
+    for pass in 0..2u64 {
+        let base = out.len()
+        for i in 0..p.len() {
+            let q = p[sorted[if pass == 0 { i } else { p.len() - 1 - i }]]
+            while out.len() >= base + 2 && cross(step_from(out[out.len() - 2], out[out.len() - 1], 1.0), step_from(out[out.len() - 2], q, 1.0)) <= 0.0 {
+                out.truncate(out.len() - 1)
+            }
+            out.push(q)
+        }
+        // The last point starts the other chain.
+        out.truncate(out.len() - 1)
+    }
+    out
+}
+
+/// Drops the least significant hull corners until every one left stands out clearly.
+priv fn simplify(move p: Vec<Point>) -> Vec<Point> {
+    let far: f64 = 0.0
+    for q in p { far = std.f64.max(far, q.dist(p[0])) }
+    let slack = std.f64.max(far * 0.03, 1.5)
+    while p.len() > 3 {
+        let n = p.len()
+        let least = std.f64.INFINITY
+        let at: u64 = 0
+        for i in 0..n {
+            let a = p[(i + n - 1) % n]
+            let c = p[(i + 1) % n]
+            let off = cross(step_from(a, c, 1.0), step_from(a, p[i], 1.0)).abs() / std.f64.max(a.dist(c), 0.001)
+            if off < least {
+                least = off
+                at = i
+            }
+        }
+        if least > slack { break }
+        let kept: Vec<Point> = []
+        for i in 0..n { if i != at { kept.push(p[i]) } }
+        p = kept
+    }
+    p
+}
+
+/// Whether the line between two corners, moved inward by one of `insets` pixels, runs over solid ink.
+priv fn is_solid(b: Bitmap, from: Point, to: Point, inward: Point, insets: [f64]) -> bool {
+    let depth = inward.dist(Point { x: 0.0, y: 0.0 })
+    for inset in insets {
+        let dark: u64 = 0
+        // 41 is no multiple or divisor of a symbol size, so probes cannot fall in step with modules.
+        for i in 1..41u64 {
+            let p = from.along(step_from(from, to, 41.0), i.to_f64(), inward, inset / depth)
+            if b.dark_at(p) { dark += 1 }
+        }
+        if dark >= 36 { return true }
+    }
+    false
+}
+
+/// Tries each corner of the outline as the corner of the solid L.
+priv fn read_blob(b: Bitmap, shape: Vec<Point>, spans: Vec<Span>, blobs: Vec<Blob>, field: Field) -> Option<Found> {
+    let n = shape.len()
+    if n < 3 || n > 12 { return .None }
+    for i in 0..n {
+        let corner = shape[i]
+        let p = shape[(i + n - 1) % n]
+        let q = shape[(i + 1) % n]
+        let u = step_from(corner, p, 1.0)
+        let v = step_from(corner, q, 1.0)
+        let lu = corner.dist(p)
+        let lv = corner.dist(q)
+        if std.f64.min(lu, lv) < 8.0 || std.f64.max(lu, lv) > std.f64.min(lu, lv) * 7.0 { continue }
+        if ((u.x * v.x + u.y * v.y) / (lu * lv)).abs() > 0.5 { continue }
+        if !is_solid(b, corner, p, v, [1.0, 2.0, 3.0, lu / 60.0, lu / 25.0]) { continue }
+        if !is_solid(b, corner, q, u, [1.0, 2.0, 3.0, lv / 60.0, lv / 25.0]) { continue }
+        // A frame that is solid all round, such as a QR finder, has no dotted sides.
+        let far = corner.along(u, 1.0, v, 1.0)
+        let back_u = Point { x: -u.x, y: -u.y }
+        let back_v = Point { x: -v.x, y: -v.y }
+        if is_solid(b, p, far, back_u, [1.0, 2.0]) || is_solid(b, q, far, back_v, [1.0, 2.0]) { continue }
+        let (up, right) = if cross(u, v) > 0.0 { (p, q) } else { (q, p) }
+        if read_corner(b, corner, up, right, spans, blobs, field) is .Some(f) { return .Some(f) }
+    }
+    .None
+}
+
+/// The corner opposite the L, where the tangents along the two dotted sides meet.
+priv fn opposite(corner: Point, up: Point, right: Point, spans: Vec<Span>, blobs: Vec<Blob>) -> Point {
+    let u = step_from(corner, right, 1.0)
+    let v = step_from(corner, up, 1.0)
+    let d = cross(u, v)
+    let far = corner.along(u, 1.2, v, 1.2)
+    let x0 = std.f64.min(std.f64.min(corner.x, up.x), std.f64.min(right.x, far.x)).to_i64() - 1
+    let x1 = std.f64.max(std.f64.max(corner.x, up.x), std.f64.max(right.x, far.x)).to_i64() + 1
+    let y0 = std.f64.min(std.f64.min(corner.y, up.y), std.f64.min(right.y, far.y)).to_i64() - 1
+    let y1 = std.f64.max(std.f64.max(corner.y, up.y), std.f64.max(right.y, far.y)).to_i64() + 1
+    let top: f64 = -1.0
+    let side: f64 = -1.0
+    for s in spans {
+        if s.y < y0 { continue }
+        if s.y > y1 { break }
+        let box = blobs[s.blob]
+        // Neighbouring print that only reaches into the area, and specks, are not part of the symbol.
+        if box.x0 < x0 || box.x1 > x1 || box.y0 < y0 || box.y1 > y1 || box.area() < 4 { continue }
+        for x in [s.x0, s.x1] {
+            for y in [s.y, s.y + 1] {
+                let r = step_from(corner, Point { x: x.to_f64(), y: y.to_f64() }, 1.0)
+                let a = cross(r, v) / d
+                let t = cross(u, r) / d
+                if a > 1.3 || t > 1.3 { continue }
+                if a > 0.6 && t > 0.6 { top = std.f64.max(top, (t - 1.0) / a) }
+                if t > 0.6 && a > 0.6 { side = std.f64.max(side, (a - 1.0) / t) }
+            }
+        }
+    }
+    let den = 1.0 - top * side
+    if top < -0.5 || side < -0.5 || den < 0.3 { return corner.along(u, 1.0, v, 1.0) }
+    let a = (1.0 + side) / den
+    corner.along(u, a, v, 1.0 + top * a)
+}
+
+@derive(Copy)
+priv struct Fit { size: u64, flip: bool, score: u64 }
+
+/// How well the border matches size `s`, in thousandths: solid L plus alternating top and right.
+priv fn border_score(b: Bitmap, h: Homography, s: [u64; 7]) -> u64 {
+    let rows = s[0]
+    let cols = s[1]
+    let hits: u64 = 0
+    let x = 1.0 / cols.to_f64()
+    let y = 1.0 / rows.to_f64()
+    for c in 0..cols {
+        if b.dark_at(h.at((c.to_f64() + 0.5) * x, 0.5 * y)) == (c % 2 == 0) { hits += 1 }
+    }
+    for r in 0..rows {
+        if b.dark_at(h.at(1.0 - 0.5 * x, (r.to_f64() + 0.5) * y)) == (r % 2 == 1) { hits += 1 }
+    }
+    hits * 1000 / (rows + cols)
+}
+
+priv fn read_corner(b: Bitmap, corner: Point, up: Point, right: Point, spans: Vec<Span>, blobs: Vec<Blob>, field: Field) -> Option<Found> {
+    let u = step_from(corner, right, 1.0)
+    let v = step_from(corner, up, 1.0)
+    let tall = corner.dist(up)
+    let wide = corner.dist(right)
+    for far in [opposite(corner, up, right, spans, blobs), corner.along(u, 1.0, v, 1.0)] {
+        let plain = [up, far, right, corner]
+        let mirrored = [right, far, up, corner]
+        let fits: Vec<Fit> = []
+        for i in 0..30u64 {
+            for flip in [false, true] {
+                let s = DM_SIZES[i]
+                let stretch = wide * s[0].to_f64() / (tall * s[1].to_f64())
+                if flip { stretch = tall * s[0].to_f64() / (wide * s[1].to_f64()) }
+                if stretch < 0.6 || stretch > 1.67 { continue }
+                let score = border_score(b, unit_to_quad(if flip { mirrored } else { plain }), s)
+                if score >= 750 { fits.push(Fit { size: i, flip, score }) }
+            }
+        }
+        let best = ranked([-f.score.to_f64() for f in fits])
+        for k in 0..std.num.min(fits.len(), 6) {
+            let fit = fits[best[k]]
+            let s = DM_SIZES[fit.size]
+            let quad = tune(b, if fit.flip { mirrored } else { plain }, s, fit.score)
+            let rows = s[0].to_f64()
+            let cols = s[1].to_f64()
+            let zero = Point { x: 0.0, y: 0.0 }
+            let modules = [zero, Point { x: cols, y: 0.0 }, Point { x: cols, y: rows }, Point { x: 0.0, y: rows }]
+            let g = sample(b, quad_to_quad(modules, quad), s[0], s[1])
+            if decode_dm(g, s, field) is .Some(f) {
+                f.corners = quad
+                return .Some(f)
+            }
+        }
+    }
+    .None
+}
+
+/// Nudges the far corner while that improves the border.
+priv fn tune(b: Bitmap, quad: [Point; 4], s: [u64; 7], score: u64) -> [Point; 4] {
+    let best = quad
+    let top = score
+    let u = step_from(quad[3], quad[2], s[1].to_f64())
+    let v = step_from(quad[3], quad[0], s[0].to_f64())
+    for reach in [1.0f64, 0.5, 0.25] {
+        let from = best[1]
+        for j in -1i64..2 {
+            for i in -1i64..2 {
+                let trial = best
+                trial[1] = from.along(u, i.to_f64() * reach, v, j.to_f64() * reach)
+                let now = border_score(b, unit_to_quad(trial), s)
+                if now > top {
+                    top = now
+                    best = trial
+                }
+            }
+        }
+    }
+    best
+}
+
+priv fn decode_dm(g: Grid, s: [u64; 7], field: Field) -> Option<Found> {
+    // Drop the finder and timing borders between regions.
+    let rows = s[0] / (s[2] + 2) * s[2]
+    let cols = s[1] / (s[3] + 2) * s[3]
+    let cells = Vec.with_capacity<u8>(rows * cols)
+    for r in 0..rows {
+        for c in 0..cols { cells.push(g.cells[(r + r / s[2] * 2 + 1) * g.cols + c + c / s[3] * 2 + 1]) }
+    }
+    let raw = dm_codewords(Grid { rows, cols, cells })
+    let data_len = s[4]
+    let blocks = s[6]
+    let ecc = s[5] / blocks
+    if raw.len() < data_len + s[5] { return .None }
+    let data = Vec.zeroed_u8(data_len)
+    for k in 0..blocks {
+        let block: Vec<u8> = []
+        let i = k
+        while i < data_len {
+            block.push(raw[i])
+            i += blocks
+        }
+        let len = block.len()
+        // 144x144 has two short blocks at the end, and its check bytes keep the interleave going.
+        let lane = if s[0] == 144 { (k + 2) % 10 } else { k }
+        for e in 0..ecc { block.push(raw[data_len + e * blocks + lane]) }
+        if !field.repair(mut block, ecc, 1) { return .None }
+        for j in 0..len { data[k + j * blocks] = block[j] }
+    }
+    dm_text(data)
+}
+
+priv struct Placement { g: Grid, seen: Vec<u8>, out: Vec<u8> }
+
+/// Reads one byte's modules, most significant first, given as (row, column) pairs.
+priv fn Placement.read(mut p: Placement, at: [(i64, i64); 8]) {
+    let rows = p.g.rows.to_i64()
+    let cols = p.g.cols.to_i64()
+    let byte: u8 = 0
+    for (row, col) in at {
+        let r = row
+        let c = col
+        if r < 0 {
+            r += rows
+            c += 4 - (rows + 4) % 8
+        }
+        if c < 0 {
+            c += cols
+            r += 4 - (cols + 4) % 8
+        }
+        let i = (r * cols + c).to_u64()
+        byte = (byte << 1) | p.g.cells[i]
+        p.seen[i] = 1
+    }
+    p.out.push(byte)
+}
+
+/// Undoes the diagonal byte placement of ISO/IEC 16022 annex F.
+priv fn dm_codewords(move g: Grid) -> Vec<u8> {
+    let h = g.rows.to_i64()
+    let w = g.cols.to_i64()
+    let seen = Vec.zeroed_u8(g.rows * g.cols)
+    let p = Placement { g, seen, out: [] }
+    let r: i64 = 4
+    let c: i64 = 0
+    while r < h || c < w {
+        if r == h && c == 0 {
+            p.read([(h - 1, 0), (h - 1, 1), (h - 1, 2), (0, w - 2), (0, w - 1), (1, w - 1), (2, w - 1), (3, w - 1)])
+        }
+        if r == h - 2 && c == 0 && w % 4 != 0 {
+            p.read([(h - 3, 0), (h - 2, 0), (h - 1, 0), (0, w - 4), (0, w - 3), (0, w - 2), (0, w - 1), (1, w - 1)])
+        }
+        if r == h - 2 && c == 0 && w % 8 == 4 {
+            p.read([(h - 3, 0), (h - 2, 0), (h - 1, 0), (0, w - 2), (0, w - 1), (1, w - 1), (2, w - 1), (3, w - 1)])
+        }
+        if r == h + 4 && c == 2 && w % 8 == 0 {
+            p.read([(h - 1, 0), (h - 1, w - 1), (0, w - 3), (0, w - 2), (0, w - 1), (1, w - 3), (1, w - 2), (1, w - 1)])
+        }
+        loop {
+            if r < h && c >= 0 && p.seen[(r * w + c).to_u64()] == 0 { p.utah(r, c) }
+            r -= 2
+            c += 2
+            if r < 0 || c >= w { break }
+        }
+        r += 1
+        c += 3
+        loop {
+            if r >= 0 && c < w && p.seen[(r * w + c).to_u64()] == 0 { p.utah(r, c) }
+            r += 2
+            c -= 2
+            if r >= h || c < 0 { break }
+        }
+        r += 3
+        c += 1
+    }
+    p.out
+}
+
+priv fn Placement.utah(mut p: Placement, r: i64, c: i64) {
+    p.read([(r - 2, c - 2), (r - 2, c - 1), (r - 1, c - 2), (r - 1, c - 1), (r - 1, c), (r, c - 2), (r, c - 1), (r, c)])
+}
+
+/// Expands repaired data bytes into text. Fails on codewords the standard does not define.
+pub fn dm_text(data: Vec<u8>) -> Option<Found> {
+    let out: Vec<u8> = []
+    let flags: u8 = 0
+    let eci: u32 = NO_ECI
+    let upper: u32 = 0
+    let macro_end = false
+    let n = data.len()
+    let i: u64 = 0
+    while i < n {
+        let c = data[i].to_u32()
+        i += 1
+        if c == 0 { return .None }
+        if c <= 128 {
+            out.push((c - 1 + upper).to_u8())
+            upper = 0
+        } else if c == 129 {
+            break
+        } else if c < 230 {
+            out.push(((c - 130) / 10).to_u8() + '0')
+            out.push(((c - 130) % 10).to_u8() + '0')
+        } else if c == 230 || c == 239 || c == 238 {
+            let .Some(next) = dm_triplets(data, i, c, mut out) else { return .None }
+            i = next
+        } else if c == 231 {
+            if i >= n { return .None }
+            let len = unrandom(data, i)
+            i += 1
+            if len == 0 {
+                len = n - i
+            } else if len >= 250 {
+                if i >= n { return .None }
+                len = (len - 249) * 250 + unrandom(data, i)
+                i += 1
+            }
+            if i + len > n { return .None }
+            for k in i..i + len { out.push(unrandom(data, k).to_u8()) }
+            i += len
+        } else if c == 232 {
+            if i == 1 { flags |= FLAG_GS1 } else { out.push(29) }
+        } else if c == 233 {
+            i += 3
+        } else if c == 235 {
+            upper = 128
+        } else if c == 236 || c == 237 {
+            out.push_str(if c == 236 { "[)>\x1E05\x1D" } else { "[)>\x1E06\x1D" })
+            macro_end = true
+        } else if c == 240 {
+            i = dm_edifact(data, i, mut out)
+        } else if c == 241 {
+            if i >= n { return .None }
+            let a = data[i].to_u32()
+            i += 1
+            if a <= 127 {
+                eci = a.wrapping_sub(1)
+            } else {
+                if i >= n { return .None }
+                eci = a.wrapping_sub(128) * 254 + 126 + data[i].to_u32()
+                i += if a < 192 { 1 } else { 2 }
+            }
+        } else if c > 241 {
+            return .None
+        }
+    }
+    if macro_end { out.push_str("\x1E\x04") }
+    if out.len() == 0 { return .None }
+    let zero = Point { x: 0.0, y: 0.0 }
+    .Some(Found { format: ID_DATA_MATRIX, flags, eci, data: out, corners: [zero, zero, zero, zero] })
+}
+
+/// Undoes the position-dependent scrambling of Base 256 bytes.
+priv fn unrandom(data: Vec<u8>, i: u64) -> u64 {
+    let noise = 149 * (i + 1) % 255 + 1
+    (data[i].to_u64() + 256 - noise) % 256
+}
+
+/// C40 (230), Text (239) and ANSI X12 (238): three characters in two bytes. Returns the next position.
+priv fn dm_triplets(data: Vec<u8>, start: u64, mode: u32, mut out: Vec<u8>) -> Option<u64> {
+    let i = start
+    let shift: u32 = 0
+    let upper: u32 = 0
+    while i + 1 < data.len() {
+        if data[i] == 254 { return .Some(i + 1) }
+        let v = data[i].to_u32() * 256 + data[i + 1].to_u32()
+        i += 2
+        if v == 0 { return .None }
+        v -= 1
+        for c in [v / 1600, v / 40 % 40, v % 40] {
+            let ch: u32 = 0
+            if mode == 238 {
+                ch = match c { 0 => 13, 1 => 42, 2 => 62, 3 => 32, _ => if c < 14 { c + 44 } else { c + 51 } }
+            } else if shift == 0 {
+                if c < 3 {
+                    shift = c + 1
+                    continue
+                }
+                ch = if c == 3 { 32 } else if c < 14 { c + 44 } else if mode == 230 { c + 51 } else { c + 83 }
+            } else if shift == 1 {
+                ch = c
+            } else if shift == 2 {
+                if c == 27 {
+                    out.push(29)
+                    shift = 0
+                    continue
+                }
+                if c == 30 {
+                    upper = 128
+                    shift = 0
+                    continue
+                }
+                if c > 26 { return .None }
+                ch = C40_SHIFT2.byte(c.to_u64()).to_u32()
+            } else if mode == 230 {
+                ch = c + 96
+            } else {
+                // Text mode: capitals and the last few ASCII symbols.
+                ch = if c == 0 { 96 } else if c < 27 { c + 64 } else { c + 96 }
+            }
+            shift = 0
+            if ch > 127 { return .None }
+            out.push((ch + upper).to_u8())
+            upper = 0
+        }
+    }
+    if i < data.len() && data[i] == 254 { i += 1 }
+    .Some(i)
+}
+
+/// EDIFACT: four characters in three bytes until an unlatch, or until too few bytes remain.
+priv fn dm_edifact(data: Vec<u8>, start: u64, mut out: Vec<u8>) -> u64 {
+    let i = start
+    while i + 2 < data.len() {
+        let v = (data[i].to_u32() << 16) | (data[i + 1].to_u32() << 8) | data[i + 2].to_u32()
+        for k in 0..4u32 {
+            let c = (v >> (18 - 6 * k)) & 63
+            // The unlatch ends its byte, not the whole triple.
+            if c == 31 { return i + std.num.min(k + 1, 3).to_u64() }
+            out.push(if c < 32 { c + 64 } else { c }.to_u8())
+        }
+        i += 3
+    }
+    i
+}

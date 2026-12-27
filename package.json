@@ -1,0 +1,15 @@
+{
+  "name": "barcode-detector",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Small, dependency-free barcode detector in WebAssembly",
+  "type": "module",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" }, "./barcode.wasm": "./dist/barcode.wasm" },
+  "files": ["index.js", "index.d.ts", "dist/barcode.wasm"],
+  "scripts": {
+    "build": "./build.sh",
+    "test": "blood test && ./build.sh && node --test test/*.test.mjs",
+    "test:browser": "node test/browser.mjs",
+    "bench": "node test/bench.mjs"
+  }
+}
