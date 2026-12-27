@@ -83,7 +83,7 @@ const server = createServer(async (request, response) => {
 })
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 const browser = spawn(process.env.CHROMIUM ?? 'chromium', ['--headless=new', `--user-data-dir=${dir}`, '--no-first-run', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${join(dir, 'camera.y4m')}`, `http://127.0.0.1:${server.address().port}/`], { stdio: 'ignore' })
-const results = await Promise.race([finished, new Promise((resolve) => setTimeout(resolve, 45000, { browser: 'no answer within 45 s' }))])
+const results = await Promise.race([finished, new Promise((resolve) => setTimeout(resolve, 45000, { browser: 'no answer within 45 s' }).unref())])
 const gone = new Promise((resolve) => browser.once('exit', resolve))
 browser.kill()
 await gone
