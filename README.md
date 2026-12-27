@@ -4,6 +4,8 @@ A small barcode reader written in [Blood](https://github.com/anomalyco/blood) an
 WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 76 KB
 (33 KB gzipped) with no imports and no SIMD; the compiled TypeScript adds 9 KB gzipped. No dependencies.
 
+**[Try the demo](https://jacksierkstra.github.io/barcode-detector/)** with your camera or an image.
+
 Reads **EAN-13, EAN-8, UPC-A, Code 128 / GS1-128, QR Code** and **Data Matrix** (ECC 200), several per
 image, in any quarter turn (2D codes at any angle), mirrored or not.
 
@@ -82,8 +84,9 @@ Needs Blood 0.0.25, clang 16+ and `wasm-ld` (or Rust, whose bundled linker `buil
 ```sh
 npm ci                   # TypeScript and the analysers
 npm run build            # dist/: barcode.wasm, ES modules and type declarations
-npm test                 # unit tests, build, type checks, 221 symbols under 18 distortions, API and scanner tests
-npm run test:browser     # every browser source in headless Chromium, with a fake camera
+npm test                 # unit tests, build, type checks, 222 symbols under 18 distortions, API and scanner tests
+npm run test:browser     # every browser source and the demo page in headless Chromium, with a fake camera
+npm run build:demo       # site/: the demo page, from dist/
 npm run bench
 node test/fixtures/generate.mjs   # rewrite the fixtures (needs zint)
 ```
@@ -137,6 +140,9 @@ It returns the number of records in `out`, `-1` for bad arguments or `-2` if `ou
 
 In `lib/`, `scanner` runs the modes and events, `frames` follows live sources, `pixels` turns a source into pixels,
 `wasm` calls the module, and `worker-detector` and `worker` are the two sides of the worker.
+
+`demo/` is the demo page. `.github/workflows/pages.yml` tests, builds and publishes it on every push to `main`. It installs
+Blood with a fixed checksum, so change that with the version in `package.blood`.
 
 ## License
 

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createDetector, EventType, ScanMode, Scanner, StopReason } from '../dist/index.js'
-import { fixtures, render } from './render.mjs'
+import { render } from '../demo/symbol.ts'
+import { fixtures } from './render.mjs'
 
 const detector = await createDetector()
 const ean = render(fixtures.find((f) => f.format === 'ean_13'), { scale: 2 })

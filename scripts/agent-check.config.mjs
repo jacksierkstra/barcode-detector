@@ -29,11 +29,13 @@ export const CHECKS = {
       [node, ["--test", "test/api.test.mjs", "test/scanner.test.mjs", "test/decode.test.mjs"]],
     ],
   },
+  // Compiles the page against the declarations in dist/, so it needs a fresh build too.
+  demo: { needs: [BLOOD, "node_modules"], cmds: () => [["npm", ["run", "build"]], ["npm", ["run", "build:demo"]]] },
 };
 
 // Explicit-only: run when named, never by `auto` or `full`. Never add them to ALWAYS_ON or RULES.
 export const EXPLICIT = {
-  browser: { needs: [BLOOD, "node_modules", "chromium"], cmds: () => [["npm", ["run", "build"]], [node, ["test/browser.mjs"]]] },
+  browser: { needs: [BLOOD, "node_modules", "chromium"], cmds: () => [["npm", ["run", "build"]], ["npm", ["run", "test:browser"]]] },
 };
 
 // Repo-wide inputs: always run in `auto`, never scoped. Keep these cheap. The engine adds its
@@ -52,10 +54,12 @@ export const RULES = [
   { re: /(^|\/)(AGENTS|CLAUDE)\.md$/, targets: [], why: "nested agent docs; always-on structure check covers them" },
   { re: /^\.scratch\//, targets: [], why: "owner scratch notes, not built" },
   { re: /^src\/[^/]+_tests\.blood$/, targets: ["blood", "maintainability"], why: "Blood tests are not in the module" },
-  { re: /^src\/.*\.blood$/, targets: ["blood", "maintainability", "wasm"], why: "library source" },
-  { re: /^lib\/.*\.ts$/, targets: ["maintainability", "wasm"], why: "TypeScript library" },
-  { re: /^test\//, targets: ["wasm"], why: "JS tests and fixtures" },
+  { re: /^src\/.*\.blood$/, targets: ["blood", "maintainability", "wasm", "demo"], why: "library source" },
+  { re: /^lib\/.*\.ts$/, targets: ["maintainability", "wasm", "demo"], why: "TypeScript library" },
+  { re: /^demo\//, targets: ["maintainability", "wasm", "demo"], why: "demo page; the JS tests share its symbol renderer" },
+  { re: /^test\//, targets: ["wasm", "demo"], why: "JS tests and fixtures; the demo shows some of them" },
   { re: /^scripts\//, targets: FULL, why: "harness scripts" },
+  { re: /^\.github\//, targets: FULL, why: "the workflow runs these checks" },
   { re: /^\.claude\//, targets: FULL, why: "harness commands" },
   { re: /^(package\.blood|package\.json|package-lock\.json|tsconfig\.json|build\.sh|\.gitignore)$/, targets: FULL, why: "shared build config" },
 ];

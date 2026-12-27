@@ -30,14 +30,14 @@
     {
       "name": "js-metrics",
       "cmd": "npx",
-      "args": ["--no", "--", "eslint", "--config", "scripts/maintainability/eslint.config.mjs", "--no-inline-config", "--format", "json", "lib"],
+      "args": ["--no", "--", "eslint", "--config", "scripts/maintainability/eslint.config.mjs", "--no-inline-config", "--format", "json", "lib", "demo"],
       "parser": "eslint-json",
       "fix": "Run `npm ci`."
     },
     {
       "name": "duplication",
       "cmd": "npx",
-      "args": ["--no", "--", "jscpd", "src", "lib", "--formats-exts", "rust:blood", "--reporters", "json", "--output", "{tmp}", "--silent"],
+      "args": ["--no", "--", "jscpd", "src", "lib", "demo", "--formats-exts", "rust:blood", "--reporters", "json", "--output", "{tmp}", "--silent"],
       "reportFile": "{tmp}/jscpd-report.json",
       "parser": "jscpd-json",
       "maxPercentage": 5,

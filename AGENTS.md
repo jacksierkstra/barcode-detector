@@ -26,7 +26,7 @@ touch that concern — they are not discretion to skip a guardrail.
 1. This file. 2. The nested `AGENTS.md` for the area you touch. 3. The brief, then only the docs its
 `required_context` names.
 
-Never read for orientation: `dist/`, `.blood/`, `test/fixtures/fixtures.json`, `docs/backlog/archive/`.
+Never read for orientation: `dist/`, `site/`, `.blood/`, `test/fixtures/fixtures.json`, `docs/backlog/archive/`.
 
 **Stop reading when you know:** the task goal, the affected area, the constraints that apply, the
 files you will change, and the verification command.
@@ -36,6 +36,7 @@ files you will change, and the verification command.
 - Runtime dependencies stay at zero, in `package.blood` and `package.json` (`guardrails`).
 - Detection and decoding live in `src/`. `lib/` handles sources, scheduling, events and turning bytes
   into text (ADR-0002).
+- `demo/` imports `barcode-detector` as a consumer does, and loads nothing from other hosts.
 
 ## Generated files — never hand-edit
 | File | Regenerate with |
@@ -63,16 +64,16 @@ match wins; unmapped paths run everything) and always runs the cheap repo-wide c
 | You changed | Smallest target |
 | --- | --- |
 | Blood tests only | `blood maintainability` |
-| Other `src/*.blood` files | `blood maintainability wasm` |
-| `lib/` | `maintainability wasm` |
-| `test/` | `wasm` |
+| Other `src/*.blood` files | `blood maintainability wasm demo` |
+| `lib/`, `demo/` | `maintainability wasm demo` |
+| `test/` | `wasm demo` |
 | Briefs | `tasks` |
 | Docs | `structure` |
 | Dependencies or versions | `guardrails generated` |
-| `scripts/`, `.claude/` | `harness-tests` |
+| `scripts/`, `.github/`, `.claude/` | `harness-tests` |
 
 Explicit-only (never run by `auto` or `full`): `browser`, after a change to how
-`lib/` reads images, video or streams, or to the worker (needs Chromium). For speed claims, run
+`lib/` reads images, video or streams, to the worker, or to `demo/` (needs Chromium). For speed claims, run
 `npm run bench` on an idle machine.
 
 `auto` rule table, generated from `RULES` in `scripts/agent-check.config.mjs`. After changing `RULES`,
@@ -88,15 +89,17 @@ replace it with the output of `node scripts/agent-check.mjs --print-rules`; the 
 | `(^\|\/)(AGENTS\|CLAUDE)\.md$` | always-on only | nested agent docs; always-on structure check covers them |
 | `^\.scratch\/` | always-on only | owner scratch notes, not built |
 | `^src\/[^/]+_tests\.blood$` | `blood`, `maintainability` | Blood tests are not in the module |
-| `^src\/.*\.blood$` | `blood`, `maintainability`, `wasm` | library source |
-| `^lib\/.*\.ts$` | `maintainability`, `wasm` | TypeScript library |
-| `^test\/` | `wasm` | JS tests and fixtures |
+| `^src\/.*\.blood$` | `blood`, `maintainability`, `wasm`, `demo` | library source |
+| `^lib\/.*\.ts$` | `maintainability`, `wasm`, `demo` | TypeScript library |
+| `^demo\/` | `maintainability`, `wasm`, `demo` | demo page; the JS tests share its symbol renderer |
+| `^test\/` | `wasm`, `demo` | JS tests and fixtures; the demo shows some of them |
 | `^scripts\/` | everything | harness scripts |
+| `^\.github\/` | everything | the workflow runs these checks |
 | `^\.claude\/` | everything | harness commands |
 | `^(package\.blood\|package\.json\|package-lock\.json\|tsconfig\.json\|build\.sh\|\.gitignore)$` | everything | shared build config |
 <!-- END:agent-check-rules -->
 
-There is no CI. If one is added, it runs the raw commands from `CHECKS`, never `agent-check`.
+CI (`.github/workflows/pages.yml`) runs the raw commands from `CHECKS`, never `agent-check`. Change both together.
 
 ## Maintainability
 The ratchet (`node scripts/maintainability/ratchet.mjs`; run `npm ci` once first) fails new complexity,

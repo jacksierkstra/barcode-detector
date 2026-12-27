@@ -1,7 +1,8 @@
 // Median time per 1280x720 grey frame: `node test/bench.mjs [file.wasm]`. Run it on an idle machine.
 import { readFileSync } from 'node:fs'
 import { BarcodeFormat, createDetector } from '../dist/index.js'
-import { clutter, fixtures, render } from './render.mjs'
+import { render } from '../demo/symbol.ts'
+import { clutter, fixtures } from './render.mjs'
 
 const file = process.argv[2] ?? new URL('../dist/barcode.wasm', import.meta.url)
 const detector = await createDetector({ wasm: readFileSync(file) })

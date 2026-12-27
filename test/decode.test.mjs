@@ -5,7 +5,8 @@ import { availableParallelism } from 'node:os'
 import { describe, test } from 'node:test'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { createDetector } from '../dist/index.js'
-import { fixtures, render } from './render.mjs'
+import { render } from '../demo/symbol.ts'
+import { fixtures } from './render.mjs'
 
 const conditions = {
   'scale 2': { scale: 2 }, 'scale 3': { scale: 3 }, 'scale 4': { scale: 4 }, 'scale 9.3': { scale: 9.3 },

@@ -1,4 +1,4 @@
-// Maintainability metrics for lib/, run by ratchet.mjs with --no-inline-config: a disable comment
+// Maintainability metrics for lib/ and demo/, run by ratchet.mjs with --no-inline-config: a disable comment
 // cannot hide a finding. Limits are recorded with their `why` in config.json — change both together.
 // ESLint cannot parse TypeScript, and typescript-eslint does not support TypeScript 7 yet. Node's type
 // stripping replaces types with spaces, so findings keep their line.

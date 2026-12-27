@@ -3,7 +3,8 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { createDetector, Detector } from '../dist/index.js'
-import { clutter, fixtures, random, render } from './render.mjs'
+import { random, render } from '../demo/symbol.ts'
+import { clutter, fixtures } from './render.mjs'
 
 const wasm = readFileSync(new URL('../dist/barcode.wasm', import.meta.url))
 const detector = await createDetector()

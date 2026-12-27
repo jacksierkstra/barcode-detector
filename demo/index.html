@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>barcode-detector: a small barcode reader for the browser</title>
+<meta name="description" content="Reads EAN, UPC, Code 128, QR Code and Data Matrix from camera, video or images. WebAssembly, no dependencies.">
+<meta property="og:title" content="barcode-detector">
+<meta property="og:description" content="A small barcode reader in WebAssembly. Try it with your camera.">
+<meta property="og:url" content="https://jacksierkstra.github.io/barcode-detector/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23fff' d='M0 0h16v16H0z'/%3E%3Cpath d='M2 3h2v10H2zM5 3h1v10H5zM8 3h3v10H8zM13 3h1v10h-1z'/%3E%3Cpath fill='%23e10600' d='M0 7.5h16v1H0z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{ "imports": { "barcode-detector": "./lib/index.js" } }</script>
+<script type="module" src="./main.js"></script>
+</head>
+<body>
+<header class="label">
+  <div class="title">
+    <h1>barcode-<wbr>detector</h1>
+    <p>Reads barcodes in the browser, from a camera, a video or an image. Written in Blood, compiled to WebAssembly.</p>
+    <p><a href="https://github.com/jacksierkstra/barcode-detector">Source on GitHub</a></p>
+  </div>
+  <dl class="facts">
+    <div><dt>WebAssembly</dt><dd id="size-wasm">–</dd></div>
+    <div><dt>JavaScript</dt><dd id="size-js">–</dd></div>
+    <div><dt>Dependencies</dt><dd>0</dd></div>
+    <div><dt>Formats</dt><dd>6</dd></div>
+  </dl>
+  <figure class="phone"><div id="phone"></div><figcaption>Open on your phone</figcaption></figure>
+</header>
+
+<noscript><p class="notice">This demo needs JavaScript.</p></noscript>
+
+<main>
+<section aria-labelledby="scan-title">
+  <h2 id="scan-title">Scan</h2>
+  <div class="sources">
+    <button type="button" data-source="scene" aria-pressed="true">Moving labels</button>
+    <button type="button" data-source="camera" aria-pressed="false">Your camera</button>
+    <button type="button" data-source="image" aria-pressed="false">An image</button>
+  </div>
+  <div class="bench">
+    <div id="stage">
+      <div id="samples" hidden>
+        <button type="button" data-sample="label">Shipping label</button>
+        <button type="button" data-sample="tilted">Tilted QR</button>
+        <button type="button" data-sample="faint">Faint EAN</button>
+        <label class="file">Choose a file<input type="file" id="file" accept="image/*"></label>
+        <span class="hint">or drop or paste one</span>
+      </div>
+      <div class="frame"><div id="view"><canvas id="overlay" aria-hidden="true"></canvas></div></div>
+      <div class="under"><p id="status" role="status"></p><button type="button" id="again" hidden>Scan again</button></div>
+    </div>
+    <div class="readings">
+      <p class="speed"><span id="speed">–</span> per frame, on this device</p>
+      <h3>Read so far</h3>
+      <p id="no-results">Nothing yet.</p>
+      <ul id="results"></ul>
+      <p class="hint">Everything runs in this page. Your camera and images are not sent anywhere.</p>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="tune-title">
+  <h2 id="tune-title">Tune</h2>
+  <p>These options change the scanner above. The code always matches them.</p>
+  <div class="split">
+    <form id="tuning">
+      <fieldset><legend>Formats</legend><div id="formats" class="checks"></div></fieldset>
+      <div class="selects">
+        <label>Region
+          <select name="region"><option value="whole">Whole frame</option><option value="half">Middle half</option><option value="strip">Middle strip</option></select>
+        </label>
+        <label>Longest side
+          <select name="maxSize"><option value="">As it is</option><option value="960">960 px</option><option value="640">640 px</option><option value="320">320 px</option></select>
+        </label>
+        <label>Frames per second
+          <select name="maxFps"><option>5</option><option selected>15</option><option>30</option></select>
+        </label>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" name="worker" checked>Run in a worker</label>
+        <label><input type="checkbox" name="single">Stop at the first code</label>
+      </div>
+    </form>
+    <div id="code-panel" class="code"><pre tabindex="0" aria-label="Code for these options"><code id="code"></code></pre></div>
+  </div>
+</section>
+
+<section aria-labelledby="torture-title">
+  <h2 id="torture-title">Break it</h2>
+  <p>Distort a barcode until it no longer reads. Each change is drawn and decoded on the spot.</p>
+  <div class="split torture">
+    <div class="specimen">
+      <canvas id="torture-canvas" width="600" height="600" role="img" aria-label="The distorted barcode"></canvas>
+      <p><strong id="torture-stamp" class="stamp">…</strong> <span id="torture-detail"></span></p>
+    </div>
+    <form id="torture-form">
+      <label class="pick">Barcode <select id="torture-symbol"></select></label>
+      <div class="slider"><label for="angle">Rotation, degrees</label><output for="angle"></output><input type="range" id="angle" name="angle" min="0" max="360" value="0"></div>
+      <div class="slider"><label for="tilt">Perspective, %</label><output for="tilt"></output><input type="range" id="tilt" name="tilt" min="0" max="35" value="0"></div>
+      <div class="slider"><label for="blur">Blur, pixels</label><output for="blur"></output><input type="range" id="blur" name="blur" min="0" max="12" step="0.5" value="0"></div>
+      <div class="slider"><label for="noise">Noise</label><output for="noise"></output><input type="range" id="noise" name="noise" min="0" max="160" value="0"></div>
+      <div class="slider"><label for="contrast">Contrast, %</label><output for="contrast"></output><input type="range" id="contrast" name="contrast" min="2" max="100" value="100"></div>
+      <div class="slider"><label for="scale">Pixels per module</label><output for="scale"></output><input type="range" id="scale" name="scale" min="0.5" max="3" step="0.1" value="3"></div>
+      <button type="reset">Start over</button>
+    </form>
+  </div>
+</section>
+
+<section aria-labelledby="use-title">
+  <h2 id="use-title">Use it</h2>
+  <div class="split">
+    <div>
+      <p>For one image, <code>detect</code> is enough. It takes a canvas, an image, a video, a file or raw pixels, and also runs in Node.</p>
+      <p>The library is not on npm. <a href="https://github.com/jacksierkstra/barcode-detector#build-and-test">Build it from source</a>; the <a href="https://github.com/jacksierkstra/barcode-detector#readme">README</a> covers every option.</p>
+      <h3>What it does not read</h3>
+      <ul class="limits">
+        <li>EAN, UPC and Code 128 at a slant: short codes stop at about 20°, long ones at a few degrees. Quarter turns are fine.</li>
+        <li>Light codes on a dark background, codes on curved surfaces, and heavy blur.</li>
+        <li>Other formats, such as PDF417, Aztec or Code 39.</li>
+      </ul>
+    </div>
+    <div class="code"><pre tabindex="0" aria-label="Example for one image"><code>import { createDetector } from 'barcode-detector'
+
+const detector = await createDetector()
+const barcodes = await detector.detect(image)
+
+for (const { format, text, cornerPoints } of barcodes) {
+  console.log(format, text, cornerPoints)
+}</code></pre></div>
+  </div>
+</section>
+</main>
+<footer><p>MIT licence · <a href="https://github.com/jacksierkstra/barcode-detector">jacksierkstra/barcode-detector</a></p></footer>
+</body>
+</html>
