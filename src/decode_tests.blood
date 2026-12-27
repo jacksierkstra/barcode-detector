@@ -66,6 +66,46 @@ test "QR segments: known message, and every cut-off version of it" {
     assert qr_segments([0xF0, 0, 0], 1) is .None
 }
 
+/// Packs `(value, width)` pairs into bytes, highest bit first, and fills the last byte with zeros.
+priv fn pack(fields: [(u32, u64)]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    let at: u64 = 0
+    for i in 0..fields.len() {
+        let (value, width) = fields[i]
+        for k in 0..width {
+            if at % 8 == 0 { out.push(0) }
+            let bit = ((value >> (width - 1 - k).to_u8()) & 1).to_u8()
+            out[at / 8] = out[at / 8] | (bit << (7 - at % 8).to_u8())
+            at += 1
+        }
+    }
+    out
+}
+
+test "QR segments: FNC1 in second position and structured append are skipped" {
+    // Each is followed by the byte segment "Hi".
+    let .Some(a) = qr_segments(pack([(9, 4), (0x25, 8), (4, 4), (2, 8), (0x48, 8), (0x69, 8), (0, 4)]), 1) else { assert false; return }
+    assert same_bytes(a.data, "Hi")
+    assert a.flags == 0 && a.eci == NO_ECI
+    let .Some(b) = qr_segments(pack([(3, 4), (0x1234, 16), (4, 4), (2, 8), (0x48, 8), (0x69, 8), (0, 4)]), 1) else { assert false; return }
+    assert same_bytes(b.data, "Hi")
+    assert b.flags == 0 && b.eci == NO_ECI
+    // Cut off inside the application byte and the sequence header.
+    assert qr_segments(pack([(9, 4), (0, 4)]), 1) is .None
+    assert qr_segments(pack([(3, 4), (0, 12)]), 1) is .None
+}
+
+test "QR segments: ECI numbers of two and three bytes" {
+    let .Some(a) = qr_segments(pack([(7, 4), (0x8102, 16), (4, 4), (2, 8), (0x48, 8), (0x69, 8), (0, 4)]), 1) else { assert false; return }
+    assert a.eci == 0x102
+    assert same_bytes(a.data, "Hi")
+    let .Some(b) = qr_segments(pack([(7, 4), (0xC10203, 24), (4, 4), (2, 8), (0x48, 8), (0x69, 8), (0, 4)]), 1) else { assert false; return }
+    assert b.eci == 0x10203
+    assert same_bytes(b.data, "Hi")
+    assert qr_segments(pack([(7, 4), (0x8102, 16), (0, 4)]), 1) is .None
+    assert qr_segments(pack([(7, 4), (0xC102, 16), (0, 4)]), 1) is .None
+}
+
 test "random bytes never trap the text decoders" (seed: u64) {
     let x = (seed * 2654435761 + 12345) % 2147483648
     let accepted: u64 = 0

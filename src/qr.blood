@@ -483,7 +483,6 @@ pub fn qr_segments(data: Vec<u8>, version: u64) -> Option<Found> {
     let out: Vec<u8> = []
     let flags: u8 = 0
     let eci: u32 = NO_ECI
-    let band: u64 = if version < 10 { 0 } else if version < 27 { 1 } else { 2 }
     while r.left() >= 4 {
         let mode = r.take(4)
         if mode == 0 { break }
@@ -500,61 +499,98 @@ pub fn qr_segments(data: Vec<u8>, version: u64) -> Option<Found> {
         }
         if mode == 7 {
             if r.left() < 24 { return .None }
-            let lead = r.take(8)
-            eci = if lead < 128 { lead } else if lead < 192 { ((lead & 63) << 8) | r.take(8) } else { ((lead & 31) << 16) | r.take(16) }
+            eci = read_eci(mut r)
             continue
         }
-        let width: u64 = match mode {
-            1 => 10 + band * 2
-            2 => 9 + band * 2
-            4 => if band == 0 { 8 } else { 16 }
-            8 => 8 + band * 2
-            _ => return .None
-        }
+        let .Some(width) = count_width(mode, version) else { return .None }
         if r.left() < width { return .None }
         let count = r.take(width).to_u64()
-        let need = match mode {
-            1 => count / 3 * 10 + match count % 3 { 0 => 0, 1 => 4, _ => 7 }
-            2 => count / 2 * 11 + count % 2 * 6
-            4 => count * 8
-            _ => count * 13
-        }
-        if r.left() < need { return .None }
-        if mode == 1 {
-            while count > 0 {
-                let digits = std.num.min(count, 3)
-                let v = r.take(digits * 3 + 1)
-                if digits == 3 { out.push((v / 100 % 10).to_u8() + '0') }
-                if digits >= 2 { out.push((v / 10 % 10).to_u8() + '0') }
-                out.push((v % 10).to_u8() + '0')
-                count -= digits
-            }
-        } else if mode == 2 {
-            let start = out.len()
-            while count > 0 {
-                let pair = count >= 2
-                let v = r.take(if pair { 11 } else { 6 }).to_u64()
-                if v >= if pair { 45 * 45 } else { 45 } { return .None }
-                if pair { out.push(ALNUM.byte(v / 45)) }
-                out.push(ALNUM.byte(v % 45))
-                count -= if pair { 2 } else { 1 }
-            }
-            if flags & FLAG_GS1 != 0 { unescape_fnc1(mut out, start) }
-        } else if mode == 4 {
-            for _ in 0..count { out.push(r.take(8).to_u8()) }
-        } else {
-            flags |= FLAG_KANJI
-            for _ in 0..count {
-                let v = r.take(13)
-                let code = (v / 0xC0 << 8) | v % 0xC0
-                code += if code < 0x1F00 { 0x8140 } else { 0xC140 }
-                out.push((code >> 8).to_u8())
-                out.push((code & 255).to_u8())
-            }
-        }
+        if r.left() < payload_width(mode, count) { return .None }
+        if mode == 8 { flags |= FLAG_KANJI }
+        if !read_payload(mut r, mode, count, flags & FLAG_GS1 != 0, mut out) { return .None }
     }
     let zero = Point { x: 0.0, y: 0.0 }
     .Some(Found { format: ID_QR, flags, eci, data: out, corners: [zero, zero, zero, zero] })
+}
+
+/// Bits in the character count of a segment, or `.None` for an unknown mode.
+priv fn count_width(mode: u32, version: u64) -> Option<u64> {
+    let band: u64 = if version < 10 { 0 } else if version < 27 { 1 } else { 2 }
+    match mode {
+        1 => .Some(10 + band * 2)
+        2 => .Some(9 + band * 2)
+        4 => .Some(if band == 0 { 8 } else { 16 })
+        8 => .Some(8 + band * 2)
+        _ => .None
+    }
+}
+
+/// Bits that `count` characters take up in a mode that `count_width` accepts.
+priv fn payload_width(mode: u32, count: u64) -> u64 {
+    match mode {
+        1 => count / 3 * 10 + match count % 3 { 0 => 0, 1 => 4, _ => 7 }
+        2 => count / 2 * 11 + count % 2 * 6
+        4 => count * 8
+        _ => count * 13
+    }
+}
+
+// The caller of each `read_` function below checks first that the bits are there.
+
+/// An ECI number of one to three bytes; the first bits give the length.
+priv fn read_eci(mut r: BitReader) -> u32 {
+    let lead = r.take(8)
+    if lead < 128 { lead } else if lead < 192 { ((lead & 63) << 8) | r.take(8) } else { ((lead & 31) << 16) | r.take(16) }
+}
+
+/// Fails only on a bad alphanumeric value.
+priv fn read_payload(mut r: BitReader, mode: u32, count: u64, gs1: bool, mut out: Vec<u8>) -> bool {
+    match mode {
+        1 => read_numeric(mut r, count, mut out)
+        2 => return read_alnum(mut r, count, gs1, mut out)
+        4 => for _ in 0..count { out.push(r.take(8).to_u8()) }
+        _ => read_kanji(mut r, count, mut out)
+    }
+    true
+}
+
+priv fn read_numeric(mut r: BitReader, count: u64, mut out: Vec<u8>) {
+    let left = count
+    while left > 0 {
+        let digits = std.num.min(left, 3)
+        let v = r.take(digits * 3 + 1)
+        if digits == 3 { out.push((v / 100 % 10).to_u8() + '0') }
+        if digits >= 2 { out.push((v / 10 % 10).to_u8() + '0') }
+        out.push((v % 10).to_u8() + '0')
+        left -= digits
+    }
+}
+
+/// Fails on a value outside the 45 characters.
+priv fn read_alnum(mut r: BitReader, count: u64, gs1: bool, mut out: Vec<u8>) -> bool {
+    let start = out.len()
+    let left = count
+    while left > 0 {
+        let pair = left >= 2
+        let v = r.take(if pair { 11 } else { 6 }).to_u64()
+        if v >= if pair { 45 * 45 } else { 45 } { return false }
+        if pair { out.push(ALNUM.byte(v / 45)) }
+        out.push(ALNUM.byte(v % 45))
+        left -= if pair { 2 } else { 1 }
+    }
+    if gs1 { unescape_fnc1(mut out, start) }
+    true
+}
+
+/// Writes Shift JIS, two bytes per character.
+priv fn read_kanji(mut r: BitReader, count: u64, mut out: Vec<u8>) {
+    for _ in 0..count {
+        let v = r.take(13)
+        let code = (v / 0xC0 << 8) | v % 0xC0
+        code += if code < 0x1F00 { 0x8140 } else { 0xC140 }
+        out.push((code >> 8).to_u8())
+        out.push((code & 255).to_u8())
+    }
 }
 
 /// In GS1 alphanumeric segments `%` stands for the separator and `%%` for a percent sign.

@@ -3,7 +3,7 @@ id: BD-002
 title: Split qr_segments into one function per segment type
 area: src
 priority: P2
-status: todo
+status: done
 depends_on: []
 required_context: [src/AGENTS.md, src/qr.blood, src/decode_tests.blood]
 optional_context: [scripts/maintainability/config.json]
@@ -65,3 +65,13 @@ None.
 - `! grep -q qr_segments scripts/maintainability/baseline.json`
 
 ## Decision/Outcome
+
+- `qr_segments` keeps the loop, the headers and every length check. New private functions in
+  `src/qr.blood`: `count_width`, `payload_width`, `read_eci`, `read_payload`, `read_numeric`,
+  `read_alnum` and `read_kanji`. `read_payload` (dispatch on the mode) was not in the plan; without it
+  `qr_segments` still had 18 branches.
+- The `read_` functions for segments do not check lengths themselves: a new caller must do that first, or they trap.
+- The new tests build their data with `pack`, which takes `(value, width)` pairs. They passed on the old code.
+- The baseline went from 30 to 28 entries. `dist/barcode.wasm` went from 74,910 to 75,299 bytes.
+- Kept as it was: an ECI header needs 24 bits left even when its number takes one or two bytes.
+- Left out: `src/qr.blood` is longer than before and stays over 400 lines.
