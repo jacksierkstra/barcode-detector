@@ -226,7 +226,11 @@ test "Data Matrix Text and X12 characters, shifts and refusals" {
     assert same_bytes(b.data, "\x09a\x1DZ9 ")
     let .Some(c) = dm_text(triplets(238, [0, 1, 2, 3, 4, 13, 14, 39, 3])) else { assert false; return }
     assert same_bytes(c.data, "\x0D*> 09AZ ")
-    // Shift 2 has nothing at 28, and shift 3 ends at 31.
+    // Shifts 1 and 3 end at 31, and shift 2 has nothing at 28.
+    let .Some(d) = dm_text(triplets(230, [0, 31, 3])) else { assert false; return }
+    assert same_bytes(d.data, "\x1F ")
+    assert dm_text(triplets(230, [0, 32, 3])) is .None
+    assert dm_text(triplets(239, [0, 39, 3])) is .None
     assert dm_text(triplets(230, [1, 28, 3])) is .None
     assert dm_text(triplets(239, [2, 32, 3])) is .None
     assert dm_text([230, 0, 0]) is .None

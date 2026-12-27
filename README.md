@@ -1,7 +1,7 @@
 # barcode-detector
 
 A small barcode reader written in [Blood](https://github.com/anomalyco/blood) and compiled to
-WebAssembly. One 75 KB file (33 KB gzipped) with no imports, no SIMD and no dependencies, plus a thin
+WebAssembly. One 76 KB file (34 KB gzipped) with no imports, no SIMD and no dependencies, plus a thin
 ES module for browsers and Node.
 
 Reads **EAN-13, EAN-8, UPC-A, Code 128 / GS1-128, QR Code** and **Data Matrix** (ECC 200), several per

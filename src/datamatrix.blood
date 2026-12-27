@@ -584,10 +584,10 @@ priv fn x12_char(c: u32) -> u32 {
     match c { 0 => 13, 1 => 42, 2 => 62, 3 => 32, _ => if c < 14 { c + 44 } else { c + 51 } }
 }
 
-/// The character for value `c` of a triplet. Above 127 if there is none, except in shift 1: 32 to 39 pass through.
+/// The character for value `c` of a triplet. Above 127 if there is none.
 priv fn triplet_char(c: u32, shift: u32, mode: u32) -> u32 {
     if mode == 238 { return x12_char(c) }
-    if shift == 1 { return c }
+    if shift == 1 { return if c > 31 { 128 } else { c } }
     if shift == 2 { return if c > 26 { 128 } else { C40_SHIFT2.byte(c.to_u64()).to_u32() } }
     if shift == 0 {
         return if c == 3 { 32 } else if c < 14 { c + 44 } else if mode == 230 { c + 51 } else { c + 83 }
