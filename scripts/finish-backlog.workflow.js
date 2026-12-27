@@ -116,7 +116,7 @@ const CONFIG = {
   // Generated files the implementer and docs agent must never hand-edit.
   generated: "test/fixtures/fixtures.json (node test/fixtures/generate.mjs), scripts/guardrails/*-dependencies.json (regenerate only for dependencies the brief approves)",
   // agent-check targets the implementer may run for its inner loop. Never auto or full.
-  targetedChecks: ["tasks", "structure", "guardrails", "generated", "harness-tests", "blood", "wasm"],
+  targetedChecks: ["tasks", "structure", "guardrails", "generated", "harness-tests", "blood", "maintainability", "wasm"],
   // Exact commit trailer, matching the harness's attribution rule for this repo.
   commitTrailer: "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>",
   // What grades a brief. A change to any of these halts for owner review unless the brief has
@@ -129,6 +129,7 @@ const CONFIG = {
     "scripts/lint-directives.mjs",
     "scripts/lib/**",
     "scripts/guardrails/**",
+    "scripts/maintainability/**",
     "scripts/*.test.mjs",
     "scripts/finish-backlog.workflow.js",
     ".claude/commands/**",
@@ -141,7 +142,8 @@ const CONFIG = {
   // Read-only reporters the cleanup agent runs to find leftovers — e.g. the maintainability skill's
   // dead-code and duplication tools. Never a fixer. Empty: the agent finds leftovers by reading.
   cleanupTools: [
-    // "npx knip --reporter compact",
+    "blood lint --dead",
+    "npx --no -- jscpd src index.js --formats-exts rust:blood --silent --reporters consoleFull",
   ],
 };
 // Cheap model for the roles that only run commands and report raw output (snapshot, stage,

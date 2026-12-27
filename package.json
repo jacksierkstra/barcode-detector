@@ -11,5 +11,9 @@
     "test": "blood test && ./build.sh && node --test test/*.test.mjs",
     "test:browser": "node test/browser.mjs",
     "bench": "node test/bench.mjs"
+  },
+  "devDependencies": {
+    "eslint": "^10.17.0",
+    "jscpd": "^5.4.4"
   }
 }

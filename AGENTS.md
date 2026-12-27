@@ -40,6 +40,8 @@ files you will change, and the verification command.
 | File | Regenerate with |
 | --- | --- |
 | `scripts/guardrails/npm-dependencies.json`, `scripts/guardrails/blood-dependencies.json` | `node scripts/guardrails/check.mjs --update` (`generated` checks them) |
+| `scripts/maintainability/baseline.json` | `node scripts/maintainability/ratchet.mjs --shrink` (only removes entries) |
+| `package-lock.json` | `npm install` |
 | `test/fixtures/fixtures.json` | `node test/fixtures/generate.mjs` (needs `zint`, so no check compares it) |
 
 ## Git
@@ -59,9 +61,10 @@ match wins; unmapped paths run everything) and always runs the cheap repo-wide c
 
 | You changed | Smallest target |
 | --- | --- |
-| Blood tests only | `blood` |
-| Other `src/*.blood` files | `blood wasm` |
-| `index.js`, `index.d.ts`, `test/` | `wasm` |
+| Blood tests only | `blood maintainability` |
+| Other `src/*.blood` files | `blood maintainability wasm` |
+| `index.js`, `index.d.ts` | `maintainability wasm` |
+| `test/` | `wasm` |
 | Briefs | `tasks` |
 | Docs | `structure` |
 | Dependencies or versions | `guardrails generated` |
@@ -81,16 +84,29 @@ replace it with the output of `node scripts/agent-check.mjs --print-rules`; the 
 | `^[^/]+\.md$` | always-on only | root docs; always-on structure check covers them |
 | `(^\|\/)(AGENTS\|CLAUDE)\.md$` | always-on only | nested agent docs; always-on structure check covers them |
 | `^\.scratch\/` | always-on only | owner scratch notes, not built |
-| `^src\/[^/]+_tests\.blood$` | `blood` | Blood tests are not in the module |
-| `^src\/.*\.blood$` | `blood`, `wasm` | library source |
-| `^index\.(js\|d\.ts)$` | `wasm` | JS wrapper |
+| `^src\/[^/]+_tests\.blood$` | `blood`, `maintainability` | Blood tests are not in the module |
+| `^src\/.*\.blood$` | `blood`, `maintainability`, `wasm` | library source |
+| `^index\.(js\|d\.ts)$` | `maintainability`, `wasm` | JS wrapper |
 | `^test\/` | `wasm` | JS tests and fixtures |
 | `^scripts\/` | everything | harness scripts |
 | `^\.claude\/` | everything | harness commands |
-| `^(package\.blood\|package\.json\|build\.sh\|\.gitignore)$` | everything | shared build config |
+| `^(package\.blood\|package\.json\|package-lock\.json\|build\.sh\|\.gitignore)$` | everything | shared build config |
 <!-- END:agent-check-rules -->
 
 There is no CI. If one is added, it runs the raw commands from `CHECKS`, never `agent-check`.
+
+## Maintainability
+The ratchet (`node scripts/maintainability/ratchet.mjs`; run `npm ci` once first) fails new complexity,
+size, dead-code and duplication findings. Never add to its baseline to pass; fix or report.
+
+1. **Small units:** a function does one thing and fits on a screen; split by responsibility.
+2. **Flat control flow:** early returns and lookup tables, nesting of 4 levels at most.
+3. **One place per concept:** search before writing a function; extract on the second copy.
+4. **Delete what you replace** in the same change: callers, tests, config, docs.
+5. **No dead code:** nothing unused, nothing commented out.
+6. **Respect the layers:** the format decoders share `grid`, `rs`, `image` and `util`, never each other.
+7. **Deep over shallow:** a small interface over real behaviour; no wrapper that only forwards.
+8. **Never game the metric:** no disable comments, baseline entries or moves out of measured paths.
 
 ## Definition of Done
 The change is complete, every rule above holds, the targeted check passes, then `auto` passes.

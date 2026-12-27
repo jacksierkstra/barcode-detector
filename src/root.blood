@@ -21,7 +21,6 @@ const NO_ECI: u32 = 0xFFFF_FFFF
 const BAD_ARGUMENT: i32 = -1
 const OUTPUT_FULL: i32 = -2
 const MAX_PIXELS: u64 = 67_108_864
-const HEADER: u64 = 44
 
 /// A decoded symbol. Corners run clockwise from the symbol's own top left (1D: the image's).
 pub struct Found { format: u8, flags: u8, eci: u32, data: Vec<u8>, corners: [Point; 4] }

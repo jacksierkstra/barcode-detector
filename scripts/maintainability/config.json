@@ -1,0 +1,47 @@
+{
+  "$comment": "Maintainability ratchet. thresholds records each limit, the tool that enforces it, and why; the limit itself lives in that tool's config or in the signal's args. signals are run by ratchet.mjs: {tmp} is a temp dir outside the repo. scripts/ and test/ are not measured: the harness scripts are maintained upstream, and tests have other standards.",
+  "thresholds": [
+    { "signal": "Blood: branches per function", "max": 15, "enforcedBy": "blood-metrics.mjs (first argument), measured by blood map", "why": "Above ~15 an agent edits a function without holding all of its branches in context. Blood reports cyclomatic complexity, which also counts flat ladders, so 15 and not 10." },
+    { "signal": "Blood: expressions per function", "max": 300, "enforcedBy": "blood-metrics.mjs (second argument), measured by blood map", "why": "About 55 lines, one screen. Blood reports expressions, not lines, per function." },
+    { "signal": "Blood: parameters per function", "max": 5, "enforcedBy": "blood-metrics.mjs (third argument), measured by blood map", "why": "Long parameter lists invite wrong argument order. One more than usual, because image code passes coordinates." },
+    { "signal": "Blood: file length", "max": 400, "enforcedBy": "file-length.mjs (first argument)", "why": "Large files cost every task that opens them; they usually hide two modules." },
+    { "signal": "Blood: dead code", "max": 0, "enforcedBy": "blood-metrics.mjs, measured by blood lint --dead", "why": "Unused definitions are slop agents copy as if they were live patterns." },
+    { "signal": "JS: complexity per function", "max": 15, "enforcedBy": "eslint.config.mjs (complexity)", "why": "Same limit and metric as Blood. eslint-plugin-sonarjs was left out: 57 MB for one shipped JS file." },
+    { "signal": "JS: function length", "max": 60, "enforcedBy": "eslint.config.mjs (max-lines-per-function)", "why": "A function longer than a screen is read partially and changed wrongly." },
+    { "signal": "JS: file length", "max": 400, "enforcedBy": "eslint.config.mjs (max-lines)", "why": "The wrapper is meant to stay thin." },
+    { "signal": "JS: parameters per function", "max": 4, "enforcedBy": "eslint.config.mjs (max-params)", "why": "Long parameter lists invite wrong argument order; pass an object." },
+    { "signal": "JS: nesting", "max": 4, "enforcedBy": "eslint.config.mjs (max-depth)", "why": "Deep nesting hides which conditions hold; return early instead." },
+    { "signal": "duplication", "max": "5% total, no new clones", "enforcedBy": "jscpd (Blood is read with the Rust tokenizer)", "why": "Copies drift apart; one fix lands in one of them." }
+  ],
+  "signals": [
+    {
+      "name": "blood-metrics",
+      "cmd": "node",
+      "args": ["scripts/maintainability/blood-metrics.mjs", "15", "300", "5"],
+      "parser": "sarif",
+      "fix": "Install Blood (see README.md, Build and test) and make sure `blood check` passes."
+    },
+    {
+      "name": "blood-files",
+      "cmd": "node",
+      "args": ["scripts/maintainability/file-length.mjs", "400", ".blood", "src"],
+      "parser": "lines"
+    },
+    {
+      "name": "js-metrics",
+      "cmd": "npx",
+      "args": ["--no", "--", "eslint", "--config", "scripts/maintainability/eslint.config.mjs", "--no-inline-config", "--format", "json", "index.js"],
+      "parser": "eslint-json",
+      "fix": "Run `npm ci`."
+    },
+    {
+      "name": "duplication",
+      "cmd": "npx",
+      "args": ["--no", "--", "jscpd", "src", "index.js", "--formats-exts", "rust:blood", "--reporters", "json", "--output", "{tmp}", "--silent"],
+      "reportFile": "{tmp}/jscpd-report.json",
+      "parser": "jscpd-json",
+      "maxPercentage": 5,
+      "fix": "Run `npm ci`."
+    }
+  ]
+}

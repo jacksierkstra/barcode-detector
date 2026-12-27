@@ -17,8 +17,9 @@ export const CHECKS = {
   structure: { cmds: () => [[node, ["scripts/validate-structure.mjs"]]] },
   guardrails: { cmds: () => [[node, ["scripts/guardrails/check.mjs"]]] },
   generated: { cmds: () => [[node, ["scripts/check-generated.mjs"]]] },
-  "harness-tests": { cmds: () => [[node, ["--test", "scripts/harness.test.mjs"]]] },
+  "harness-tests": { cmds: () => [[node, ["--test", "scripts/harness.test.mjs", "scripts/maintainability/ratchet.test.mjs", "scripts/maintainability/blood-metrics.test.mjs"]]] },
   blood: { needs: [BLOOD], cmds: () => [["blood", ["check"]], ["blood", ["lint"]], ["blood", ["test"]]] },
+  maintainability: { needs: [BLOOD, "node_modules"], cmds: () => [[node, ["scripts/maintainability/ratchet.mjs"]]] },
   // The JS tests read dist/, which is not committed, so they always run on a fresh build.
   wasm: {
     needs: [BLOOD],
@@ -48,13 +49,13 @@ export const RULES = [
   { re: /^[^/]+\.md$/, targets: [], why: "root docs; always-on structure check covers them" },
   { re: /(^|\/)(AGENTS|CLAUDE)\.md$/, targets: [], why: "nested agent docs; always-on structure check covers them" },
   { re: /^\.scratch\//, targets: [], why: "owner scratch notes, not built" },
-  { re: /^src\/[^/]+_tests\.blood$/, targets: ["blood"], why: "Blood tests are not in the module" },
-  { re: /^src\/.*\.blood$/, targets: ["blood", "wasm"], why: "library source" },
-  { re: /^index\.(js|d\.ts)$/, targets: ["wasm"], why: "JS wrapper" },
+  { re: /^src\/[^/]+_tests\.blood$/, targets: ["blood", "maintainability"], why: "Blood tests are not in the module" },
+  { re: /^src\/.*\.blood$/, targets: ["blood", "maintainability", "wasm"], why: "library source" },
+  { re: /^index\.(js|d\.ts)$/, targets: ["maintainability", "wasm"], why: "JS wrapper" },
   { re: /^test\//, targets: ["wasm"], why: "JS tests and fixtures" },
   { re: /^scripts\//, targets: FULL, why: "harness scripts" },
   { re: /^\.claude\//, targets: FULL, why: "harness commands" },
-  { re: /^(package\.blood|package\.json|build\.sh|\.gitignore)$/, targets: FULL, why: "shared build config" },
+  { re: /^(package\.blood|package\.json|package-lock\.json|build\.sh|\.gitignore)$/, targets: FULL, why: "shared build config" },
 ];
 
 // Backlog briefs: when a change touches only briefs, `tasks` validates just those files.

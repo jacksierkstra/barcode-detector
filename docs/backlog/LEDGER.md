@@ -4,3 +4,4 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 
 | id | title | status | priority |
 |----|-------|--------|----------|
+| BD-001 | Install the maintainability ratchet | done | P2 |

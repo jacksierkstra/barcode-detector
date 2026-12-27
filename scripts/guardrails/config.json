@@ -22,6 +22,11 @@
       "why": "It has to run in every host (ADR-0001)."
     },
     {
+      "rule": "No new finding for complexity, size, parameters, nesting, dead code or duplication",
+      "enforcedBy": "scripts/maintainability/ratchet.mjs (signals blood-metrics, blood-files, js-metrics, duplication)",
+      "why": "Existing findings are recorded in its baseline, which may only shrink. Limits and reasons are in its config.json."
+    },
+    {
       "rule": "The Blood package gets no host access",
       "enforcedBy": "blood check (caps: [] in package.blood, blood target)",
       "why": "A detector only needs the pixels it is given."

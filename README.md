@@ -36,6 +36,7 @@ Needs Blood 0.0.25, clang 16+ and `wasm-ld` (or Rust, whose bundled linker `buil
 
 ```sh
 ./build.sh               # dist/barcode.wasm
+npm ci                   # analysers for `node scripts/agent-check.mjs full`; nothing else needs them
 npm test                 # unit tests, build, 221 symbols under 18 distortions, API tests
 npm run test:browser     # every browser source in headless Chromium, with a fake camera
 npm run bench
