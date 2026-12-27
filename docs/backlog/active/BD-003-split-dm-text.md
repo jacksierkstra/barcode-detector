@@ -50,7 +50,7 @@ protected path. In a batch run the owner must approve it with `approveHarness: [
 ## Out of Scope
 
 - Three-byte ECI numbers (first byte 192 or higher). They are wrong today: codewords 241, 192, 2, 1 give
-  16384 instead of 16637. Keep the result as it is and do not pin it in a test; the fix is a separate change.
+  16384 instead of 16637. Keep the result as it is and do not pin it in a test; BD-004 fixes it.
 - Bringing `src/datamatrix.blood` under 400 lines, and `dm_codewords`.
 
 ## Risks

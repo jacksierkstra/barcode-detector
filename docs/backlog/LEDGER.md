@@ -7,3 +7,4 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | BD-001 | Install the maintainability ratchet | done | P2 |
 | BD-002 | Split qr_segments into one function per segment type | todo | P2 |
 | BD-003 | Split dm_text and dm_triplets by encoding | todo | P2 |
+| BD-004 | Read three-byte ECI numbers in Data Matrix correctly | todo | P3 |
