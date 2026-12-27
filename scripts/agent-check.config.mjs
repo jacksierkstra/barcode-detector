@@ -46,6 +46,7 @@ export const ALWAYS_ON = ["tasks", "structure", "guardrails", "generated", "harn
 export const FULL = "FULL";
 export const RULES = [
   { re: /^docs\//, targets: [], why: "docs and backlog; always-on checks cover them" },
+  { re: /^LICENSE$/, targets: [], why: "licence text, not built" },
   { re: /^[^/]+\.md$/, targets: [], why: "root docs; always-on structure check covers them" },
   { re: /(^|\/)(AGENTS|CLAUDE)\.md$/, targets: [], why: "nested agent docs; always-on structure check covers them" },
   { re: /^\.scratch\//, targets: [], why: "owner scratch notes, not built" },

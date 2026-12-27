@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Small, dependency-free barcode detector in WebAssembly",
+  "license": "MIT",
   "type": "module",
   "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" }, "./barcode.wasm": "./dist/barcode.wasm" },
   "files": ["index.js", "index.d.ts", "dist/barcode.wasm"],

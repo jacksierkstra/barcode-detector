@@ -33,6 +33,7 @@ const tasks = await optional("validate-tasks.mjs");
 /** One sample path per RULES row, with the exact targets `auto` must select for it alone. */
 const SAMPLES = {
   "docs/backlog/LEDGER.md": ALWAYS_ON,
+  LICENSE: ALWAYS_ON,
   "README.md": ALWAYS_ON,
   "src/AGENTS.md": ALWAYS_ON,
   ".scratch/notes.md": ALWAYS_ON,

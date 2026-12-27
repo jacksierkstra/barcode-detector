@@ -80,3 +80,7 @@ It returns the number of records in `out`, `-1` for bad arguments or `-2` if `ou
 
 `src/image.blood` thresholds the image; `linear`, `qr` and `datamatrix` find and decode;
 `grid` (perspective sampling), `rs` (Reed-Solomon) and `util` are shared; `root` is the export.
+
+## License
+
+[MIT](LICENSE)

@@ -81,6 +81,7 @@ replace it with the output of `node scripts/agent-check.mjs --print-rules`; the 
 | Paths | Runs | Why |
 | --- | --- | --- |
 | `^docs\/` | always-on only | docs and backlog; always-on checks cover them |
+| `^LICENSE$` | always-on only | licence text, not built |
 | `^[^/]+\.md$` | always-on only | root docs; always-on structure check covers them |
 | `(^\|\/)(AGENTS\|CLAUDE)\.md$` | always-on only | nested agent docs; always-on structure check covers them |
 | `^\.scratch\/` | always-on only | owner scratch notes, not built |
