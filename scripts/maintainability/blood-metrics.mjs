@@ -2,6 +2,7 @@
 // Complexity, size, parameter and dead-code findings for the Blood sources, as SARIF on stdout.
 // The numbers come from `blood map` and `blood lint --dead`; this script only applies the limits.
 // SARIF rather than plain lines: when blood fails, the ratchet gets nothing to parse and fails too.
+// maintainability-version: 1.2.0 (maintainability skill). Copy verbatim to scripts/maintainability/.
 //
 //   node scripts/maintainability/blood-metrics.mjs <max-complexity> <max-expressions> <max-parameters>
 import { spawnSync } from "node:child_process";
