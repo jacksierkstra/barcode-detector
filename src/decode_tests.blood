@@ -135,6 +135,90 @@ test "Data Matrix text modes" {
     assert dm_text([250]) is .None
 }
 
+/// Scrambles a byte the way Base 256 does at index `i` of the data.
+priv fn scramble(byte: u64, i: u64) -> u8 { ((byte + 149 * (i + 1) % 255 + 1) % 256).to_u8() }
+
+test "Data Matrix Base 256: lengths of one and two bytes, and to the end" {
+    for len in [1u64, 249, 250, 251, 499, 500, 600] {
+        let data: Vec<u8> = [231]
+        if len < 250 { data.push(scramble(len, 1)) } else {
+            data.push(scramble(len / 250 + 249, 1))
+            data.push(scramble(len % 250, 2))
+        }
+        let want: Vec<u8> = []
+        for k in 0..len {
+            want.push((k * 7 % 256).to_u8())
+            data.push(scramble(k * 7 % 256, data.len()))
+        }
+        // One byte short.
+        assert dm_text(data.slice(0, data.len() - 1)) is .None
+        data.push(98)
+        want.push('a')
+        let .Some(f) = dm_text(data) else { assert false; return }
+        assert same_bytes(f.data, want)
+    }
+    let .Some(f) = dm_text([231, scramble(0, 1), scramble(200, 2), scramble(98, 3)]) else { assert false; return }
+    assert same_bytes(f.data, [200, 98])
+    // Cut off before the length, and inside it.
+    assert dm_text([98, 231]) is .None
+    assert dm_text([98, 231, scramble(250, 2)]) is .None
+}
+
+test "Data Matrix macros and structured append" {
+    let .Some(a) = dm_text([236, 98]) else { assert false; return }
+    assert same_bytes(a.data, "[)>\x1E05\x1Da\x1E\x04")
+    let .Some(b) = dm_text([237, 98, 129, 50]) else { assert false; return }
+    assert same_bytes(b.data, "[)>\x1E06\x1Da\x1E\x04")
+    // The three bytes after 233 are the sequence header, not text.
+    let .Some(c) = dm_text([233, 0, 250, 66, 98]) else { assert false; return }
+    assert same_bytes(c.data, "a")
+    assert c.flags == 0 && c.eci == NO_ECI
+    assert dm_text([233, 98]) is .None
+}
+
+test "Data Matrix ECI numbers of one and two bytes" {
+    let .Some(a) = dm_text([241, 27, 98]) else { assert false; return }
+    assert a.eci == 26
+    assert same_bytes(a.data, "a")
+    let .Some(b) = dm_text([241, 127, 98]) else { assert false; return }
+    assert b.eci == 126
+    let .Some(c) = dm_text([241, 128, 1, 98]) else { assert false; return }
+    assert c.eci == 127
+    assert same_bytes(c.data, "a")
+    let .Some(d) = dm_text([241, 191, 254, 98]) else { assert false; return }
+    assert d.eci == 16382
+    assert same_bytes(d.data, "a")
+    assert dm_text([98, 241]) is .None
+    assert dm_text([98, 241, 128]) is .None
+}
+
+test "Data Matrix Text and X12 characters, shifts and refusals" {
+    // Text: "a", shift 2 "!", shift 3 "A", shift 2 upper shift "b", then unlatch.
+    let .Some(a) = dm_text(triplets(239, [14, 1, 0, 2, 1, 1, 30, 15, 3])) else { assert false; return }
+    assert same_bytes(a.data, [97, 33, 65, 226, 32])
+    // C40: shift 1 tab, shift 3 "a", shift 2 FNC1, "Z", "9".
+    let .Some(b) = dm_text(triplets(230, [0, 9, 2, 1, 1, 27, 39, 13, 3])) else { assert false; return }
+    assert same_bytes(b.data, "\x09a\x1DZ9 ")
+    let .Some(c) = dm_text(triplets(238, [0, 1, 2, 3, 4, 13, 14, 39, 3])) else { assert false; return }
+    assert same_bytes(c.data, "\x0D*> 09AZ ")
+    // Shift 2 has nothing at 28, and shift 3 ends at 31.
+    assert dm_text(triplets(230, [1, 28, 3])) is .None
+    assert dm_text(triplets(239, [2, 32, 3])) is .None
+    assert dm_text([230, 0, 0]) is .None
+}
+
+/// Latches to `mode`, packs the values three to two bytes, and unlatches.
+priv fn triplets(mode: u8, values: [u32]) -> Vec<u8> {
+    let out: Vec<u8> = [mode]
+    for i in 0..values.len() / 3 {
+        let v = values[i * 3] * 1600 + values[i * 3 + 1] * 40 + values[i * 3 + 2] + 1
+        out.push((v / 256).to_u8())
+        out.push((v % 256).to_u8())
+    }
+    out.push(254)
+    out
+}
+
 test "bd_detect refuses sizes that do not fit the buffer" {
     let px = Vec.zeroed_u8(100)
     let out = Vec.zeroed_u8(64)

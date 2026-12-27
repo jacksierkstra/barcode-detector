@@ -3,7 +3,7 @@ id: BD-003
 title: Split dm_text and dm_triplets by encoding
 area: src
 priority: P2
-status: todo
+status: done
 depends_on: []
 required_context: [src/AGENTS.md, src/datamatrix.blood, src/decode_tests.blood]
 optional_context: [scripts/maintainability/config.json]
@@ -68,3 +68,15 @@ None.
 - `! grep -qE 'dm_text|dm_triplets' scripts/maintainability/baseline.json`
 
 ## Decision/Outcome
+
+- `dm_text` keeps the loop, ASCII, the macros and the flags. New private functions in
+  `src/datamatrix.blood`: `dm_eci`, `dm_base256`, `triplet_char`, `x12_char` and `dm_segment`.
+- `dm_segment` was not in the plan; without it `dm_text` still had 18 branches. It picks the encoding, skips
+  structured append (233) and reader programming (234), and refuses undefined codewords.
+- `dm_text` and `dm_triplets` have exactly 15 branches, the limit: one more branch in either needs another split.
+- `dm_triplets` handles FNC1 and the upper shift itself. FNC1 leaves a pending upper shift in place, as before.
+- `dm_eci` still gets three-byte numbers wrong, on purpose; BD-004 fixes that.
+- The new tests passed on the old code. They also cover Text and X12, which was not asked. In a scratch copy,
+  not committed, the old and new `dm_text` gave the same result for 480,000 random inputs.
+- The baseline went from 28 to 25 entries. `dist/barcode.wasm` went from 75,299 bytes (after BD-002) to 75,811.
+- Left out: `src/datamatrix.blood` stays over 400 lines.
