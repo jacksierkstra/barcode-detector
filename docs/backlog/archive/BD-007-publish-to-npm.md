@@ -3,7 +3,7 @@ id: BD-007
 title: Publish the package to npm
 area: release
 priority: P2
-status: in_progress
+status: done
 depends_on: []
 required_context: [README.md]
 optional_context: []
@@ -54,3 +54,10 @@ The owner's npm account.
 - `npm view @jacksierkstra/barcode-detector version`
 
 ## Decision/Outcome
+
+The package is `@jacksierkstra/barcode-detector`. The owner published 0.2.0 by hand; `publish.yml` published 0.2.1 from its
+tag, without a token and with provenance.
+
+- `verify` is a composite action, so the demo and publish workflows run the same checks.
+- `prepack` rebuilds `dist/`, so a stale build cannot be packed.
+- npm answers 404 for a few minutes after it accepts the first version of a new package.
