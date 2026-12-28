@@ -1,15 +1,39 @@
 {
   "name": "@jacksierkstra/barcode-detector",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Small, dependency-free barcode detector in WebAssembly",
-  "keywords": ["barcode", "barcode-scanner", "qr-code", "data-matrix", "ean", "code-128", "gs1", "webassembly"],
+  "keywords": [
+    "barcode",
+    "barcode-scanner",
+    "qr-code",
+    "data-matrix",
+    "ean",
+    "code-128",
+    "gs1",
+    "webassembly"
+  ],
   "homepage": "https://jacksierkstra.github.io/barcode-detector/",
-  "repository": { "type": "git", "url": "git+https://github.com/jacksierkstra/barcode-detector.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jacksierkstra/barcode-detector.git"
+  },
   "license": "MIT",
   "type": "module",
-  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }, "./barcode.wasm": "./dist/barcode.wasm" },
-  "files": ["dist/*.js", "dist/*.d.ts", "dist/barcode.wasm"],
-  "publishConfig": { "access": "public" },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./barcode.wasm": "./dist/barcode.wasm"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts",
+    "dist/barcode.wasm"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "make && npm run build:ts",
     "build:ts": "rm -f dist/*.js dist/*.d.ts && tsc",
