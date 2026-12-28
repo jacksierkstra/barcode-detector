@@ -11,7 +11,7 @@
   "files": ["dist/*.js", "dist/*.d.ts", "dist/barcode.wasm"],
   "publishConfig": { "access": "public" },
   "scripts": {
-    "build": "./build.sh && npm run build:ts",
+    "build": "make && npm run build:ts",
     "build:ts": "rm -f dist/*.js dist/*.d.ts && tsc",
     "build:demo": "node demo/build.mjs",
     "prepack": "npm run build",

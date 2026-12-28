@@ -4,7 +4,7 @@ import path from "node:path";
 
 const node = process.execPath;
 
-// The Blood installer does not touch PATH; build.sh adds the same directory.
+// The Blood installer does not touch PATH; the Makefile adds the same directory.
 process.env.PATH += path.delimiter + path.join(os.homedir(), ".blood", "bin");
 const BLOOD = { cmd: "blood", args: ["--version"], fix: "Install Blood (see README.md, Build and test) or add it to PATH." };
 
@@ -17,7 +17,7 @@ export const CHECKS = {
   structure: { cmds: () => [[node, ["scripts/validate-structure.mjs"]]] },
   guardrails: { cmds: () => [[node, ["scripts/guardrails/check.mjs"]]] },
   generated: { cmds: () => [[node, ["scripts/check-generated.mjs"]]] },
-  "harness-tests": { cmds: () => [[node, ["--test", "scripts/harness.test.mjs", "scripts/maintainability/ratchet.test.mjs", "scripts/maintainability/blood-metrics.test.mjs"]]] },
+  "harness-tests": { cmds: () => [[node, ["--test", "scripts/harness.test.mjs", "scripts/maintainability/ratchet.test.mjs", "scripts/maintainability/blood-metrics.test.mjs", "scripts/strip-traps.test.mjs"]]] },
   blood: { needs: [BLOOD], cmds: () => [["blood", ["check"]], ["blood", ["lint"]], ["blood", ["test"]]] },
   maintainability: { needs: [BLOOD, "node_modules"], cmds: () => [[node, ["scripts/maintainability/ratchet.mjs"]]] },
   // The JS tests read dist/, which is not committed, so they always run on a fresh build.
@@ -61,7 +61,7 @@ export const RULES = [
   { re: /^scripts\//, targets: FULL, why: "harness scripts" },
   { re: /^\.github\//, targets: FULL, why: "the workflow runs these checks" },
   { re: /^\.claude\//, targets: FULL, why: "harness commands" },
-  { re: /^(package\.blood|package\.json|package-lock\.json|tsconfig\.json|build\.sh|\.gitignore)$/, targets: FULL, why: "shared build config" },
+  { re: /^(package\.blood|package\.json|package-lock\.json|tsconfig\.json|Makefile|\.gitignore)$/, targets: FULL, why: "shared build config" },
 ];
 
 // Backlog briefs: when a change touches only briefs, `tasks` validates just those files.

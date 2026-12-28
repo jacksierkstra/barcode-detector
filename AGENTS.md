@@ -96,7 +96,7 @@ replace it with the output of `node scripts/agent-check.mjs --print-rules`; the 
 | `^scripts\/` | everything | harness scripts |
 | `^\.github\/` | everything | the workflow runs these checks |
 | `^\.claude\/` | everything | harness commands |
-| `^(package\.blood\|package\.json\|package-lock\.json\|tsconfig\.json\|build\.sh\|\.gitignore)$` | everything | shared build config |
+| `^(package\.blood\|package\.json\|package-lock\.json\|tsconfig\.json\|Makefile\|\.gitignore)$` | everything | shared build config |
 <!-- END:agent-check-rules -->
 
 CI (`.github/actions/verify/action.yml`, used by both workflows) runs the raw commands from `CHECKS`, never `agent-check`. Change both together.

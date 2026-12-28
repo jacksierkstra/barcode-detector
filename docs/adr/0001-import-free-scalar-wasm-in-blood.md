@@ -3,7 +3,7 @@ status: accepted
 ---
 # ADR-0001: One import-free, scalar WebAssembly module, written in Blood
 
-Scope: `src/`, `build.sh`, `package.blood`
+Scope: `src/`, `Makefile`, `package.blood`
 
 ## Decision
 

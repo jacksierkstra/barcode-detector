@@ -11,3 +11,4 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | BD-005 | Offer an event-based scanner API in TypeScript | done | P1 |
 | BD-006 | Publish a demo page on GitHub Pages | done | P2 |
 | BD-007 | Publish the package to npm | done | P2 |
+| BD-008 | Shrink the wasm module without losing functionality | done | P2 |

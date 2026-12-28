@@ -71,19 +71,19 @@ pub fn Runs.fill(mut r: Runs, b: Bitmap, line: i64, column: bool) {
     for k in 0..n {
         let v = (bits[i - side] + bits[i] + bits[i + side]) / 2
         if v != current {
-            r.width.push((k - start).to_i64())
-            r.at.push(start.to_i64())
+            r.add(start.to_i64(), (k - start).to_i64())
             start = k
             current = v
         }
         i += stride
     }
-    r.width.push((n - start).to_i64())
-    r.at.push(start.to_i64())
-    if current == 1 {
-        r.width.push(0)
-        r.at.push(n.to_i64())
-    }
+    r.add(start.to_i64(), (n - start).to_i64())
+    if current == 1 { r.add(n.to_i64(), 0) }
+}
+
+priv fn Runs.add(mut r: Runs, at: i64, width: i64) {
+    r.width.push(width)
+    r.at.push(at)
 }
 
 priv fn Runs.reverse_of(mut r: Runs, src: Runs) {
@@ -93,8 +93,7 @@ priv fn Runs.reverse_of(mut r: Runs, src: Runs) {
     let pos: i64 = 0
     while i > 0 {
         i -= 1
-        r.width.push(src.width[i])
-        r.at.push(pos)
+        r.add(pos, src.width[i])
         pos += src.width[i]
     }
 }
@@ -166,24 +165,32 @@ priv fn guard(w: [i64], i: u64, count: u64, module3: i64) -> bool {
     true
 }
 
-/// The digit whose widths fit best, or 99. `even` reads the mirrored (G) set.
-priv fn ean_digit(w: [i64], i: u64, module3: i64, even: bool) -> u64 {
-    let sum = w[i] + w[i + 1] + w[i + 2] + w[i + 3]
-    if sum * 3 < module3 * 5 || sum * 3 > module3 * 9 { return 99 }
-    let best: u64 = 99
+@derive(Copy)
+priv struct Digit { value: u64, miss: i64 }
+
+/// The digit whose widths fit best and how far off it is, or 99. `even` reads the mirrored (G) set.
+priv fn ean_digit(line: [i64], i: u64, module3: i64, even: bool) -> Digit {
+    let w = line[i..i + 4]
+    let sum = w[0] + w[1] + w[2] + w[3]
+    let best = Digit { value: 99, miss: std.i64.MAX }
+    if sum * 3 < module3 * 5 || sum * 3 > module3 * 9 { return best }
     let least = sum * 16 / 10 + 1
     for d in 0..10u64 {
         let miss: i64 = 0
-        for k in 0..4u64 {
-            let p = if even { EAN[d][3 - k] } else { EAN[d][k] }
-            miss += (w[i + k] * 7 - p * sum).abs()
-        }
+        for k in 0..4u64 { miss += (w[k] * 7 - EAN[d][if even { 3 - k } else { k }] * sum).abs() }
         if miss < least {
             least = miss
-            best = d
+            best = Digit { value: d, miss }
         }
     }
     best
+}
+
+/// Appends a digit; fails on the 99 that stands for none.
+priv fn push_digit(mut data: Vec<u8>, digit: Digit) -> bool {
+    if digit.value > 9 { return false }
+    data.push(digit.value.to_u8() + '0')
+    true
 }
 
 /// Weighted 3-1-3-1 from the right; a valid code sums to a multiple of ten.
@@ -199,29 +206,35 @@ pub fn ean_checksum_ok(digits: [u8]) -> bool {
     sum % 10 == 0
 }
 
-priv fn read_ean13(w: [i64], i: u64, formats: u32) -> Option<Read> {
-    if i + EAN_RUNS >= w.len() { return .None }
+/// Three times the module size of an EAN symbol of `runs` runs and `modules` modules that starts at
+/// run `i`, with its middle guard at `middle`. None if a guard or quiet zone is missing.
+priv fn ean_module3(w: [i64], i: u64, runs: u64, modules: i64, middle: u64) -> Option<i64> {
+    if i + runs >= w.len() { return .None }
     let m3 = w[i] + w[i + 1] + w[i + 2]
-    if !guard(w, i, 3, m3) || !quiet(w, i - 1, m3) || !quiet(w, i + EAN_RUNS, m3) { return .None }
-    // Every module counts: the whole symbol is 95 of them.
+    if !guard(w, i, 3, m3) || !quiet(w, i - 1, m3) || !quiet(w, i + runs, m3) { return .None }
+    // Every module counts, so measure the whole symbol.
     let sum: i64 = 0
-    for k in i..i + EAN_RUNS { sum += w[k] }
-    let m = std.num.max(sum * 3 / 95, 1)
-    if !guard(w, i + 27, 5, m) || !guard(w, i + 56, 3, m) { return .None }
+    for v in w[i..i + runs] { sum += v }
+    let m = std.num.max(sum * 3 / modules, 1)
+    if guard(w, i + middle, 5, m) && guard(w, i + runs - 3, 3, m) { .Some(m) } else { .None }
+}
+
+priv fn read_ean13(w: [i64], i: u64, formats: u32) -> Option<Read> {
+    let .Some(m) = ean_module3(w, i, EAN_RUNS, 95, 27) else { return .None }
     let data: Vec<u8> = ['0']
     let even: u64 = 0
     for d in 0..6u64 {
         let at = i + 3 + d * 4
-        let odd_digit = ean_digit(w, at, m, false)
-        let even_digit = ean_digit(w, at, m, true)
-        let v = if ean_miss(w, at, odd_digit, false) <= ean_miss(w, at, even_digit, true) { odd_digit } else { even += 32 >> d; even_digit }
-        if v > 9 { return .None }
-        data.push(v.to_u8() + '0')
+        let digit = ean_digit(w, at, m, false)
+        let mirrored = ean_digit(w, at, m, true)
+        if mirrored.miss < digit.miss {
+            digit = mirrored
+            even += 32 >> d
+        }
+        if !push_digit(mut data, digit) { return .None }
     }
     for d in 0..6u64 {
-        let v = ean_digit(w, i + 32 + d * 4, m, false)
-        if v > 9 { return .None }
-        data.push(v.to_u8() + '0')
+        if !push_digit(mut data, ean_digit(w, i + 32 + d * 4, m, false)) { return .None }
     }
     let first: u64 = 99
     for d in 0..10u64 { if PARITY[d] == even { first = d } }
@@ -236,30 +249,12 @@ priv fn read_ean13(w: [i64], i: u64, formats: u32) -> Option<Read> {
     .Some(Read { format: ID_EAN_13, flags: 0, data, end })
 }
 
-priv fn ean_miss(w: [i64], i: u64, digit: u64, even: bool) -> i64 {
-    if digit > 9 { return std.i64.MAX }
-    let sum = w[i] + w[i + 1] + w[i + 2] + w[i + 3]
-    let miss: i64 = 0
-    for k in 0..4u64 {
-        let p = if even { EAN[digit][3 - k] } else { EAN[digit][k] }
-        miss += (w[i + k] * 7 - p * sum).abs()
-    }
-    miss
-}
-
 priv fn read_ean8(w: [i64], i: u64) -> Option<Read> {
-    if i + EAN8_RUNS >= w.len() { return .None }
-    let m3 = w[i] + w[i + 1] + w[i + 2]
-    if !guard(w, i, 3, m3) || !quiet(w, i - 1, m3) || !quiet(w, i + EAN8_RUNS, m3) { return .None }
-    let sum: i64 = 0
-    for k in i..i + EAN8_RUNS { sum += w[k] }
-    let m = std.num.max(sum * 3 / 67, 1)
-    if !guard(w, i + 19, 5, m) || !guard(w, i + 40, 3, m) { return .None }
+    let .Some(m) = ean_module3(w, i, EAN8_RUNS, 67, 19) else { return .None }
     let data: Vec<u8> = []
     for d in 0..8u64 {
-        let v = ean_digit(w, i + 3 + d * 4 + if d > 3 { 5 } else { 0 }, m, false)
-        if v > 9 { return .None }
-        data.push(v.to_u8() + '0')
+        let at = i + 3 + d * 4 + if d > 3 { 5 } else { 0 }
+        if !push_digit(mut data, ean_digit(w, at, m, false)) { return .None }
     }
     if !ean_checksum_ok(data) { return .None }
     .Some(Read { format: ID_EAN_8, flags: 0, data, end: i + EAN8_RUNS })

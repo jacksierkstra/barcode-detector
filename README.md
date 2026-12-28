@@ -1,8 +1,8 @@
 # barcode-detector
 
 A small barcode reader written in [Blood](https://github.com/anomalyco/blood) and compiled to
-WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 76 KB
-(33 KB gzipped) with no imports and no SIMD; the compiled TypeScript adds 9 KB gzipped. No dependencies.
+WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 62 KB
+(30 KB gzipped) with no imports and no SIMD; the compiled TypeScript adds 9 KB gzipped. No dependencies.
 
 **[Try the demo](https://jacksierkstra.github.io/barcode-detector/)** with your camera or an image.
 
@@ -83,7 +83,7 @@ read.
 
 ## Build and test
 
-Needs Blood 0.0.25, clang 16+ and `wasm-ld` (or Rust, whose bundled linker `build.sh` finds).
+Needs Blood 0.0.25, Node, `make`, clang 16+ and `wasm-ld` (or Rust, whose bundled linker the `Makefile` finds).
 
 ```sh
 npm ci                   # TypeScript and the analysers
@@ -115,7 +115,8 @@ All formats, by frame size and option. `region` is the middle quarter of the fra
 | 1920×1080 RGBA | 11.9 | 5.3 | 7.5 |
 | 3840×2160 RGBA | 38.8 | 12.3 | 23.7 |
 
-`OPT=2 ./build.sh` trades a larger file for slightly faster detection.
+`make OPT=2` trades a larger file for slightly faster detection. The build removes the source location that
+Blood records before each trap; `make KEEP_TRAPS=1` keeps it, for debugging.
 
 ## Limits
 

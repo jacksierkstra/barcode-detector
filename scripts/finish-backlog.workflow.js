@@ -133,7 +133,7 @@ const CONFIG = {
     "scripts/*.test.mjs",
     "scripts/finish-backlog.workflow.js",
     ".claude/commands/**",
-    "build.sh",
+    "Makefile",
     "package.blood",
     "test/decode.test.mjs",
     "test/render.mjs",

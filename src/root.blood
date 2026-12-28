@@ -50,19 +50,21 @@ pub fn bd_detect(pixels: [u8], width: u32, height: u32, stride: u32, channels: u
     }
     let bytes: Vec<u8> = []
     for f in found {
-        bytes.push(f.format)
-        bytes.push(f.flags)
-        bytes.push_u16_le(0)
-        bytes.push_u32_le(f.eci)
+        push_word(mut bytes, f.format.to_u32() | (f.flags.to_u32() << 8))
+        push_word(mut bytes, f.eci)
         for p in f.corners {
-            bytes.push_u32_le(p.x.to_f32().to_bits())
-            bytes.push_u32_le(p.y.to_f32().to_bits())
+            push_word(mut bytes, p.x.to_f32().to_bits())
+            push_word(mut bytes, p.y.to_f32().to_bits())
         }
-        bytes.push_u32_le(f.data.len().to_u32())
+        push_word(mut bytes, f.data.len().to_u32())
         bytes.push_bytes(f.data)
         while bytes.len() % 4 != 0 { bytes.push(0) }
     }
     if bytes.len() > out.len() { return OUTPUT_FULL }
     for i in 0..bytes.len() { out[i] = bytes[i] }
     found.len().to_i32()
+}
+
+priv fn push_word(mut bytes: Vec<u8>, word: u32) {
+    for k in 0..4u32 { bytes.push((word >> (8 * k)).to_u8()) }
 }

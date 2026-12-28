@@ -57,7 +57,7 @@ export const toSarif = (list) => ({
 
 /** Blood exits 1 when it has findings, so the output decides: a failed run has no list and throws. */
 function blood(pick, ...args) {
-  // The Blood installer does not touch PATH; build.sh adds the same directory.
+  // The Blood installer does not touch PATH; the Makefile adds the same directory.
   const PATH = process.env.PATH + path.delimiter + path.join(os.homedir(), ".blood", "bin");
   const env = { ...process.env, PATH };
   const res = spawnSync("blood", [...args, "--json"], { cwd: ROOT, encoding: "utf8", env, maxBuffer: 2 ** 28 });
