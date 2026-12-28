@@ -1,4 +1,4 @@
-import { createDetector, type Barcode } from 'barcode-detector'
+import { createDetector, type Barcode } from '@jacksierkstra/barcode-detector'
 import { byId, element } from './dom.ts'
 import { readable } from './label.ts'
 import { greyPixels } from './picture.ts'

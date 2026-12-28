@@ -1,4 +1,4 @@
-import { StopReason } from 'barcode-detector'
+import { StopReason } from '@jacksierkstra/barcode-detector'
 import { cameraMessage, openCamera } from './camera.ts'
 import { byId, copyButton } from './dom.ts'
 import type { Feed } from './feed.ts'

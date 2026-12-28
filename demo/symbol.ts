@@ -1,4 +1,4 @@
-import type { BarcodeFormat, Point } from 'barcode-detector'
+import type { BarcodeFormat, Point } from '@jacksierkstra/barcode-detector'
 
 /** One barcode as a grid of modules. */
 export interface SymbolData {

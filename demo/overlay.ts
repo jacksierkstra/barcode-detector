@@ -1,4 +1,4 @@
-import type { Barcode, Point, Region } from 'barcode-detector'
+import type { Barcode, Point, Region } from '@jacksierkstra/barcode-detector'
 import type { Size } from './feed.ts'
 import { INK, PAPER, readable } from './label.ts'
 

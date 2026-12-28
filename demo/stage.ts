@@ -1,4 +1,4 @@
-import { createDetector, EventType, Scanner, StopReason, type Barcode, type FrameDetector } from 'barcode-detector'
+import { createDetector, EventType, Scanner, StopReason, type Barcode, type FrameDetector } from '@jacksierkstra/barcode-detector'
 import type { Feed } from './feed.ts'
 import type { Overlay } from './overlay.ts'
 import type { Settings } from './tuning.ts'

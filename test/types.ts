@@ -2,7 +2,7 @@
 import {
   BarcodeFormat, createDetector, EventType, ScanMode, Scanner, StopReason,
   type Barcode, type FrameDetector, type ScannerOptions,
-} from 'barcode-detector'
+} from '@jacksierkstra/barcode-detector'
 
 const options: ScannerOptions = {
   mode: ScanMode.Single,

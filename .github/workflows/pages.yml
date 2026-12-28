@@ -12,10 +12,6 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
-env:
-  # Of blood-<toolchain in package.blood>-linux-x86_64.tar.gz. Replace it with every upgrade.
-  BLOOD_SHA256: 0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84
-
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -24,29 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-      - name: Install Blood
-        run: |
-          version=$(sed -n 's/.*toolchain: "\(.*\)".*/\1/p' package.blood)
-          archive="$RUNNER_TEMP/blood.tar.gz"
-          curl -fsSL --retry 3 -o "$archive" "https://github.com/anomalyco/blood/releases/download/v$version/blood-$version-linux-x86_64.tar.gz"
-          echo "$BLOOD_SHA256  $archive" | sha256sum --check
-          mkdir -p "$HOME/.blood/toolchains/v$version" "$HOME/.blood/bin"
-          tar -xzf "$archive" -C "$HOME/.blood/toolchains/v$version"
-          ln -s "../toolchains/v$version/blood" "$HOME/.blood/bin/blood"
-          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
-      - run: npm ci
-      # The commands of the blood, maintainability, wasm and demo checks in scripts/agent-check.config.mjs.
-      - run: blood check
-      - run: blood lint
-      - run: blood test
-      - run: node scripts/maintainability/ratchet.mjs
-      - run: npm run build
-      - run: npx --no -- tsc -p test
-      - run: node --test test/api.test.mjs test/scanner.test.mjs test/decode.test.mjs
-      - run: npm run build:demo
+      - uses: ./.github/actions/verify
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site

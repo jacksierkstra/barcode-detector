@@ -1,4 +1,4 @@
-import type { Barcode, BarcodeFormat } from 'barcode-detector'
+import type { Barcode, BarcodeFormat } from '@jacksierkstra/barcode-detector'
 import { copyButton, element } from './dom.ts'
 import { readable } from './label.ts'
 

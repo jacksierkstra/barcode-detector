@@ -1,4 +1,4 @@
-import type { ImageSource, LiveSource } from 'barcode-detector'
+import type { ImageSource, LiveSource } from '@jacksierkstra/barcode-detector'
 
 export interface Size {
   width: number

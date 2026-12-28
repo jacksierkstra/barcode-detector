@@ -36,7 +36,7 @@ files you will change, and the verification command.
 - Runtime dependencies stay at zero, in `package.blood` and `package.json` (`guardrails`).
 - Detection and decoding live in `src/`. `lib/` handles sources, scheduling, events and turning bytes
   into text (ADR-0002).
-- `demo/` imports `barcode-detector` as a consumer does, and loads nothing from other hosts.
+- `demo/` imports `@jacksierkstra/barcode-detector` as a consumer does, and loads nothing from other hosts.
 
 ## Generated files — never hand-edit
 | File | Regenerate with |
@@ -99,7 +99,7 @@ replace it with the output of `node scripts/agent-check.mjs --print-rules`; the 
 | `^(package\.blood\|package\.json\|package-lock\.json\|tsconfig\.json\|build\.sh\|\.gitignore)$` | everything | shared build config |
 <!-- END:agent-check-rules -->
 
-CI (`.github/workflows/pages.yml`) runs the raw commands from `CHECKS`, never `agent-check`. Change both together.
+CI (`.github/actions/verify/action.yml`, used by both workflows) runs the raw commands from `CHECKS`, never `agent-check`. Change both together.
 
 ## Maintainability
 The ratchet (`node scripts/maintainability/ratchet.mjs`; run `npm ci` once first) fails new complexity,

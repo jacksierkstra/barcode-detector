@@ -10,7 +10,7 @@
 <meta property="og:url" content="https://jacksierkstra.github.io/barcode-detector/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23fff' d='M0 0h16v16H0z'/%3E%3Cpath d='M2 3h2v10H2zM5 3h1v10H5zM8 3h3v10H8zM13 3h1v10h-1z'/%3E%3Cpath fill='%23e10600' d='M0 7.5h16v1H0z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
-<script type="importmap">{ "imports": { "barcode-detector": "./lib/index.js" } }</script>
+<script type="importmap">{ "imports": { "@jacksierkstra/barcode-detector": "./lib/index.js" } }</script>
 <script type="module" src="./main.js"></script>
 </head>
 <body>
@@ -113,7 +113,7 @@
   <div class="split">
     <div>
       <p>For one image, <code>detect</code> is enough. It takes a canvas, an image, a video, a file or raw pixels, and also runs in Node.</p>
-      <p>The library is not on npm. <a href="https://github.com/jacksierkstra/barcode-detector#build-and-test">Build it from source</a>; the <a href="https://github.com/jacksierkstra/barcode-detector#readme">README</a> covers every option.</p>
+      <p>Install it with <code>npm install @jacksierkstra/barcode-detector</code>. The <a href="https://github.com/jacksierkstra/barcode-detector#readme">README</a> covers every option.</p>
       <h3>What it does not read</h3>
       <ul class="limits">
         <li>EAN, UPC and Code 128 at a slant: short codes stop at about 20°, long ones at a few degrees. Quarter turns are fine.</li>
@@ -121,7 +121,7 @@
         <li>Other formats, such as PDF417, Aztec or Code 39.</li>
       </ul>
     </div>
-    <div class="code"><pre tabindex="0" aria-label="Example for one image"><code>import { createDetector } from 'barcode-detector'
+    <div class="code"><pre tabindex="0" aria-label="Example for one image"><code>import { createDetector } from '@jacksierkstra/barcode-detector'
 
 const detector = await createDetector()
 const barcodes = await detector.detect(image)

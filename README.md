@@ -9,10 +9,14 @@ WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. 
 Reads **EAN-13, EAN-8, UPC-A, Code 128 / GS1-128, QR Code** and **Data Matrix** (ECC 200), several per
 image, in any quarter turn (2D codes at any angle), mirrored or not.
 
+```sh
+npm install @jacksierkstra/barcode-detector
+```
+
 ## Scan a camera or video
 
 ```ts
-import { BarcodeFormat, createDetector, EventType, ScanMode, Scanner, StopReason } from 'barcode-detector'
+import { BarcodeFormat, createDetector, EventType, ScanMode, Scanner, StopReason } from '@jacksierkstra/barcode-detector'
 
 const detector = await createDetector({ worker: true })
 const scanner = new Scanner(detector, { mode: ScanMode.Single, formats: [BarcodeFormat.Ean13], timeout: 10_000 })
@@ -141,8 +145,19 @@ It returns the number of records in `out`, `-1` for bad arguments or `-2` if `ou
 In `lib/`, `scanner` runs the modes and events, `frames` follows live sources, `pixels` turns a source into pixels,
 `wasm` calls the module, and `worker-detector` and `worker` are the two sides of the worker.
 
-`demo/` is the demo page. `.github/workflows/pages.yml` tests, builds and publishes it on every push to `main`. It installs
-Blood with a fixed checksum, so change that with the version in `package.blood`.
+`demo/` is the demo page. `.github/workflows/pages.yml` tests, builds and publishes it on every push to `main`.
+Both workflows run `.github/actions/verify`, which installs Blood with a fixed checksum, so change that with the version
+in `package.blood`.
+
+## Release
+
+Set the version in `package.json` (`npm version <version> --no-git-tag-version`) and `package.blood`, commit, then push a tag:
+
+```sh
+git tag v<version> && git push origin main v<version>
+```
+
+`.github/workflows/publish.yml` tests that commit and publishes it to npm.
 
 ## License
 

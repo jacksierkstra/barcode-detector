@@ -1,4 +1,4 @@
-import { BarcodeFormat, ScanMode, type Region, type ScannerOptions } from 'barcode-detector'
+import { BarcodeFormat, ScanMode, type Region, type ScannerOptions } from '@jacksierkstra/barcode-detector'
 import { FORMAT_NAMES } from './results.ts'
 import { element } from './dom.ts'
 
@@ -53,7 +53,7 @@ export function codeFor({ scanner, worker }: Settings): string {
     `maxFps: ${maxFps}`,
   ].filter(Boolean)
   const names = [formats && 'BarcodeFormat', 'createDetector', 'EventType', mode && 'ScanMode', 'Scanner'].filter(Boolean)
-  return `import { ${names.join(', ')} } from 'barcode-detector'
+  return `import { ${names.join(', ')} } from '@jacksierkstra/barcode-detector'
 
 const detector = await createDetector(${worker ? '{ worker: true }' : ''})
 const scanner = new Scanner(detector, {
