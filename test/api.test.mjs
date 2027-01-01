@@ -63,6 +63,12 @@ for (const [format, file, text] of [['code_39', 'phone-code-39', '123456789'], [
   })
 }
 
+test('EAN-13 codes filmed from a screen, where bright paper makes the bars thin', async () => {
+  const data = new Uint8Array(gunzipSync(readFileSync(new URL('./fixtures/phone-ean-13.grey.gz', import.meta.url))))
+  const read = texts(await detector.detect({ data, width: 992, height: 180 }, { formats: ['ean_13'] }))
+  assert.deepEqual(read.sort(), ['ean_13 2999000000005', 'ean_13 2999000000012', 'ean_13 2999000000036', 'ean_13 2999000000043'])
+})
+
 test('a part of an Interleaved 2 of 5, a Codabar or a Code 11 is never read as a shorter code', async () => {
   const wrong = []
   let whole = 0

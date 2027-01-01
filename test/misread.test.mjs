@@ -95,10 +95,11 @@ function below(z) {
   return 1 - (Math.exp((-z * z) / 2) / Math.sqrt(2 * Math.PI)) * tail
 }
 
-/** Draws the symbol as a few grainy rows, out of focus, at a random offset within a pixel. */
-function draw(widths, { scale, blur, rand }) {
+/** Draws the symbol as a few grainy rows, out of focus, at a random offset within a pixel. Bars are `spread` modules too wide. */
+function draw(widths, { scale, blur, rand, spread = 0 }) {
   const edges = [(10 + rand()) * scale]
   for (const w of widths) edges.push(edges.at(-1) + w * scale)
+  edges.forEach((edge, i) => (edges[i] = edge + ((i % 2 ? 1 : -1) * spread * scale) / 2))
   const width = Math.ceil(edges.at(-1) + 11 * scale)
   const sigma = Math.max(0.3, blur * scale)
   const line = Array.from({ length: width }, (_, x) => 190 - 130 * edges.reduce((ink, edge, i) => ink + (i % 2 ? -1 : 1) * below((x + 0.5 - edge) / sigma), 0))
@@ -121,6 +122,24 @@ for (const [format, encode] of Object.entries(encoders)) test(`${format} is neve
     }
     t.diagnostic(`blur ${blur}: ${read}/${PER_BLUR} read`)
     if (step < SHARP) assert.equal(read, PER_BLUR, `blur ${blur}`)
+  }
+  assert.deepEqual(wrong, [])
+})
+
+for (const spread of [-0.35, 0.35]) test(`ean_13 with bars ${spread} modules too wide is read, and never misread`, async (t) => {
+  const rand = random(78)
+  const int = (n) => Math.floor(rand() * n)
+  const wrong = []
+  for (const [step, blur] of BLURS.entries()) {
+    let read = 0
+    for (let i = 0; i < PER_BLUR; i++) {
+      const { text, widths } = encoders.ean_13(int)
+      const codes = await detector.detect(draw(widths, { scale: SCALES[i % SCALES.length], blur, rand, spread }), { formats: FORMATS })
+      if (codes.some((c) => c.text === text)) read++
+      for (const c of codes) if (c.text !== text) wrong.push(`${text} as ${c.format} ${c.text}`)
+    }
+    t.diagnostic(`blur ${blur}: ${read}/${PER_BLUR} read`)
+    if (step === 0) assert.ok(read > PER_BLUR * 0.95, `blur ${blur}: ${read}`)
   }
   assert.deepEqual(wrong, [])
 })

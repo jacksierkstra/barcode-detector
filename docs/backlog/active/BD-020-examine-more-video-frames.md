@@ -4,7 +4,7 @@ title: Examine more video frames per second on phones
 area: lib
 priority: P2
 status: todo
-depends_on: [BD-019]
+depends_on: [BD-022]
 required_context: [docs/adr/0002-typescript-layer-with-scanner-and-worker.md]
 optional_context: []
 estimate: M
@@ -69,7 +69,7 @@ The first two were measured separately, after the film, so they do not add up ex
 
 ## Dependencies
 
-BD-019, for runs that can be compared. Measuring needs the owner's phone and a deployed page.
+BD-022, for runs that can be compared. Measuring needs the owner's phone and a deployed page.
 
 ## Verification
 

@@ -3,7 +3,7 @@ id: BD-019
 title: Make benchmark results independent of distance
 area: demo
 priority: P2
-status: in_progress
+status: done
 depends_on: [BD-018]
 required_context: [docs/backlog/archive/BD-018-benchmark-page.md]
 optional_context: []
@@ -73,7 +73,8 @@ BD-018. The last acceptance criterion needs the owner's phone and a deployed pag
 
 ## Decision/Outcome
 
-Built 2027-01-02, and still open: the last acceptance criterion needs two runs on a phone with the deployed page.
+Delivered 2027-01-02, except the last acceptance criterion: no two phone runs were compared. The owner found two minutes of
+holding still too tedious and chose a still chart instead. BD-022 replaces the film and takes over that criterion.
 
 - Set 03 has 21 cards and takes 117 seconds. Within a series only the size differs: UPC-A at 1.7 to 2.8 stage pixels per module,
   QR version 10 at 2 to 3, and Data Matrix 20×20 at 2.1 to 4.4, all upright.

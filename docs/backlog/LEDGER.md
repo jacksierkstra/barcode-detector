@@ -22,5 +22,8 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | BD-016 | Read Code 11 | done | P3 |
 | BD-017 | Read the Code 128 in the phone recording | dropped | P3 |
 | BD-018 | Add a benchmark page for phones | done | P2 |
-| BD-019 | Make benchmark results independent of distance | in_progress | P2 |
+| BD-019 | Make benchmark results independent of distance | done | P2 |
 | BD-020 | Examine more video frames per second on phones | todo | P2 |
+| BD-021 | Read EAN and UPC codes whose bars look too thin | done | P1 |
+| BD-022 | Replace the benchmark film with a still chart | todo | P2 |
+| BD-023 | Look closer where a 1D code was almost read | todo | P1 |
