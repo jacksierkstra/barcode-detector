@@ -84,7 +84,7 @@ BD-011.
 - `test/decode.test.mjs` had to change too, as it never asked for a format outside `DEFAULT_FORMATS`. `beyondReach` itself is
   untouched, but a format that is read only on request is measured with the limits of Code 128. So Code 39 may be missed when
   turned 45 or 200 degrees, tilted and turned, or under noise 50, as the acceptance criteria say. Later formats inherit this.
-- The demo leaves Code 39 unchecked, so that its settings stay the defaults.
+- The demo first left Code 39 unchecked, against BD-011. That was corrected after BD-016: it turns every format on.
 - Bench, milliseconds per 1280x720 frame with only Code 39: blank 1.33, clutter 1.96, a Code 39 label 2.13. All four older 1D
   formats take 1.35, 2.15 and 2.33 on the same frames.
 - The module went from 66,811 to 69,252 bytes (gzip 32,252 to 33,325).

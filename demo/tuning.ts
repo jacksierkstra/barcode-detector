@@ -13,11 +13,11 @@ const REGIONS: Record<string, Region | undefined> = {
   strip: { x: 0, y: 0.35, width: 1, height: 0.3 },
 }
 
-/** Puts a checkbox per format in the form. Those that are only read on request start unchecked. */
+/** Puts a checkbox per format in the form, all checked: a visitor tries any label at hand. */
 export function addFormats(parent: HTMLElement): void {
   for (const [name, value] of Object.entries(BarcodeFormat)) {
     const label = element('label')
-    label.append(element('input', { type: 'checkbox', name: 'format', value, checked: DEFAULT_FORMATS.includes(value), id: `format-${name}` }), FORMAT_NAMES[value])
+    label.append(element('input', { type: 'checkbox', name: 'format', value, checked: true, id: `format-${name}` }), FORMAT_NAMES[value])
     parent.append(label)
   }
 }
