@@ -136,6 +136,7 @@ const CONFIG = {
     "Makefile",
     "package.blood",
     "test/decode.test.mjs",
+    "test/misread.test.mjs",
     "test/render.mjs",
     "test/fixtures/**",
   ],

@@ -5,9 +5,10 @@ area: src
 priority: P1
 status: todo
 depends_on: [BD-011]
-required_context: [src/AGENTS.md]
+required_context: [src/AGENTS.md, docs/adr/0003-formats-without-a-checksum.md]
 optional_context: []
 estimate: M
+touches_harness: true
 ---
 
 ## Context
@@ -18,7 +19,10 @@ nothing in the symbol tells whether it is there.
 
 ## Must Follow
 
-- Needs the extra proof of BD-011.
+- `touches_harness` is set for the fixtures and the encoder in `test/misread.test.mjs`. Only add there: no existing
+  condition, limit or fixture may get weaker.
+- Call the decoder from `read_at` in `src/linear.blood`. Leave `DEFAULT_FORMATS` as it is.
+- Needs the extra proof of ADR-0003.
 - Report the text as encoded, without the `*` at either end. Keep a check digit: it cannot be told from data.
 - Take wide-to-narrow ratios from 2:1 to 3:1.
 
@@ -28,15 +32,17 @@ nothing in the symbol tells whether it is there.
 
 ## Deliver
 
+- The extra proof of ADR-0003 in `src/linear.blood`, for any format that asks for it. BD-013, BD-014 and BD-016 use it too.
 - A decoder in its own file in `src/`, with id 6 in `src/root.blood` and `lib/wasm.ts`, and `BarcodeFormat.Code39`.
-- Fixtures from zint through `test/fixtures/generate.mjs`, and an encoder in the misread test of BD-011.
+- Fixtures from zint through `test/fixtures/generate.mjs`, and an encoder in `test/misread.test.mjs`.
 - The format in the README, the demo and its list of what is not read.
 
 ## Acceptance Criteria
 
+- The results of the six existing formats do not change.
 - Every fixture is read under the distortions that Code 128 handles.
 - "123456789" is read from a frame of the recording, cropped to the symbol. If the frame is too coarse, the outcome says so and shows that zbar fails too.
-- The misread test reports no wrong text.
+- `test/misread.test.mjs` reports no wrong text.
 - The README has the new module size, and the outcome has the bench figures for this format.
 
 ## Out of Scope

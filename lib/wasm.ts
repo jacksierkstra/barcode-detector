@@ -1,5 +1,5 @@
 import type { Pixels } from './pixels.ts'
-import { BarcodeFormat, type Barcode } from './types.ts'
+import { BarcodeFormat, DEFAULT_FORMATS, type Barcode } from './types.ts'
 
 /** Formats by id, as `src/root.blood` numbers them. */
 const FORMATS: readonly BarcodeFormat[] = [
@@ -63,7 +63,7 @@ function readResults(view: DataView<ArrayBuffer>, count: number): Barcode[] {
   return results
 }
 
-export function formatMask(formats: readonly BarcodeFormat[] = FORMATS): number {
+export function formatMask(formats: readonly BarcodeFormat[] = DEFAULT_FORMATS): number {
   let mask = 0
   for (const name of formats) {
     const id = FORMATS.indexOf(name)

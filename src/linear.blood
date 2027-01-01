@@ -11,28 +11,14 @@ priv struct Track {
     reads: u64
 }
 
+/// What a decoder read, and the run after its last bar.
 priv struct Read { format: u8, flags: u8, data: Vec<u8>, end: u64 }
 
 /// Pictures with a longer side than this are also read at half their size.
 const HALVE_ABOVE: i64 = 640
-/// Digit widths for a left-hand odd (L) or right-hand (R) digit. Even (G) digits are mirrored.
-const EAN: [[i64; 4]; 10] = [
-    [3, 2, 1, 1], [2, 2, 2, 1], [2, 1, 2, 2], [1, 4, 1, 1], [1, 1, 3, 2],
-    [1, 2, 3, 1], [1, 1, 1, 4], [1, 3, 1, 2], [1, 2, 1, 3], [3, 1, 1, 2],
-]
-/// The first EAN-13 digit, encoded as which left-hand digits are even.
-const PARITY: [u64; 10] = [0, 11, 13, 14, 19, 25, 28, 21, 22, 26]
-/// Six widths per Code 128 symbol: values 0-102, three starts, then stop without its last bar.
-const CODE128: str = "212222222122222221121223121322131222122213122312132212221213221312231212112232122132122231113222123122123221223211221132221231213212223112312131311222321122321221312212322112322211212123212321232121111323131123131321112313132113132311211313231113231311112133112331132131113123113321133121313121211331231131213113213311213131311123311321331121312113312311332111314111221411431111111224111422121124121421141122141221112214112412122114122411142112142211241211221114413111241112134111111242121142121241114212124112124211411212421112421211212141214121412121111143111341131141114113114311411113411311113141114131311141411131211412211214211232233111"
-
 /// The best match must beat the next by `1 / MARGIN` of a module (Code 128: counting widths and edges), or
 /// blur may have turned one digit into another that passes the checksum too.
 const MARGIN: i64 = 7
-/// How far off a digit is that matches nothing.
-const NO_MATCH: i64 = 1_000_000_000
-
-const EAN_RUNS: u64 = 59
-const EAN8_RUNS: u64 = 43
 
 /// Scans the picture, then ever smaller copies of it: halving averages away grain, which would
 /// break up wide bars, and narrow bars need every pixel.
@@ -101,16 +87,20 @@ priv fn known(out: Vec<Found>, found: Found, column: bool, gap: f64) -> bool {
     false
 }
 
+/// The code whose first bar is run `i`. A new 1D format adds its decoder here.
+priv fn read_at(w: [i64], i: u64, formats: u32) -> Option<Read> {
+    if formats & (EAN_13 | UPC_A) != 0 { if read_ean13(w, i, formats) is .Some(hit) { return .Some(hit) } }
+    if formats & EAN_8 != 0 { if read_ean8(w, i) is .Some(hit) { return .Some(hit) } }
+    if formats & CODE_128 != 0 { return read_code128(w, i) }
+    .None
+}
+
 priv fn scan_runs(r: Runs, formats: u32, line: i64, step: i64, column: bool, flipped: bool, mut tracks: Vec<Track>) {
     let n = r.width.len()
     let total = r.at[n - 1] + r.width[n - 1]
     let i: u64 = 1
     while i + 19 < n {
-        let read: Option<Read> = .None
-        if formats & (EAN_13 | UPC_A) != 0 { read = read_ean13(r.width, i, formats) }
-        if read is .None && formats & EAN_8 != 0 { read = read_ean8(r.width, i) }
-        if read is .None && formats & CODE_128 != 0 { read = read_code128(r.width, i) }
-        if read is .Some(hit) {
+        if read_at(r.width, i, formats) is .Some(hit) {
             let end = hit.end
             let a = r.at[i]
             let z = r.at[end]
@@ -158,222 +148,4 @@ priv fn track(mut tracks: Vec<Track>, move r: Read, lo: i64, hi: i64, line: i64,
 /// A quiet zone may be cut off by the image edge, but not by other ink.
 priv fn quiet(w: [i64], i: u64, needed: i64) -> bool {
     w[i] >= needed || i == 0 || i + 1 == w.len()
-}
-
-/// `count` equal bars and spaces, each one module of `module3 / 3`.
-priv fn guard(w: [i64], i: u64, count: u64, module3: i64) -> bool {
-    for k in i..i + count {
-        if w[k] * 6 < module3 || w[k] * 2 > module3 + 2 * SUB { return false }
-    }
-    true
-}
-
-@derive(Copy)
-priv struct Digit { value: u64, miss: i64 }
-
-/// The digit whose widths fit best and how far off it is, or 99. `even` reads the mirrored (G) set.
-priv fn ean_digit(line: [i64], i: u64, module3: i64, even: bool) -> Digit {
-    let w = line[i..i + 4]
-    let sum = w[0] + w[1] + w[2] + w[3]
-    let best = Digit { value: 99, miss: NO_MATCH }
-    if sum * 3 < module3 * 5 || sum * 3 > module3 * 9 { return best }
-    let least = sum * 16 / 10 + 1
-    let second = NO_MATCH
-    for d in 0..10u64 {
-        let miss: i64 = 0
-        for k in 0..4u64 { miss += (w[k] * 7 - EAN[d][if even { 3 - k } else { k }] * sum).abs() }
-        if miss < least {
-            second = least
-            least = miss
-            best = Digit { value: d, miss }
-        } else if miss < second {
-            second = miss
-        }
-    }
-    if (second - least) * MARGIN < sum { best.value = 99 }
-    best
-}
-
-/// Appends a digit; fails on the 99 that stands for none.
-priv fn push_digit(mut data: Vec<u8>, digit: Digit) -> bool {
-    if digit.value > 9 { return false }
-    data.push(digit.value.to_u8() + '0')
-    true
-}
-
-/// Weighted 3-1-3-1 from the right; a valid code sums to a multiple of ten.
-pub fn ean_checksum_ok(digits: [u8]) -> bool {
-    let sum: u64 = 0
-    let weight: u64 = 1
-    let i = digits.len()
-    while i > 0 {
-        i -= 1
-        sum += (digits[i] - '0').to_u64() * weight
-        weight = 4 - weight
-    }
-    sum % 10 == 0
-}
-
-/// Three times the module size of an EAN symbol of `runs` runs and `modules` modules that starts at
-/// run `i`, with its middle guard at `middle`. None if a guard or quiet zone is missing.
-priv fn ean_module3(w: [i64], i: u64, runs: u64, modules: i64, middle: u64) -> Option<i64> {
-    if i + runs >= w.len() { return .None }
-    let m3 = w[i] + w[i + 1] + w[i + 2]
-    if !guard(w, i, 3, m3) || !quiet(w, i - 1, m3) || !quiet(w, i + runs, m3) { return .None }
-    // Every module counts, so measure the whole symbol.
-    let sum: i64 = 0
-    for v in w[i..i + runs] { sum += v }
-    let m = std.num.max(sum * 3 / modules, 1)
-    if guard(w, i + middle, 5, m) && guard(w, i + runs - 3, 3, m) { .Some(m) } else { .None }
-}
-
-priv fn read_ean13(w: [i64], i: u64, formats: u32) -> Option<Read> {
-    let .Some(m) = ean_module3(w, i, EAN_RUNS, 95, 27) else { return .None }
-    let data: Vec<u8> = ['0']
-    let even: u64 = 0
-    for d in 0..6u64 {
-        let at = i + 3 + d * 4
-        let digit = ean_digit(w, at, m, false)
-        let mirrored = ean_digit(w, at, m, true)
-        if (mirrored.miss - digit.miss).abs() * MARGIN * 3 < m * 7 { return .None }
-        if mirrored.miss < digit.miss {
-            digit = mirrored
-            even += 32 >> d
-        }
-        if !push_digit(mut data, digit) { return .None }
-    }
-    for d in 0..6u64 {
-        if !push_digit(mut data, ean_digit(w, i + 32 + d * 4, m, false)) { return .None }
-    }
-    let first: u64 = 99
-    for d in 0..10u64 { if PARITY[d] == even { first = d } }
-    if first > 9 { return .None }
-    data[0] = first.to_u8() + '0'
-    if !ean_checksum_ok(data) { return .None }
-    let end = i + EAN_RUNS
-    if first == 0 && formats & UPC_A != 0 {
-        return .Some(Read { format: ID_UPC_A, flags: 0, data: data.slice(1, 13), end })
-    }
-    if formats & EAN_13 == 0 { return .None }
-    .Some(Read { format: ID_EAN_13, flags: 0, data, end })
-}
-
-priv fn read_ean8(w: [i64], i: u64) -> Option<Read> {
-    let .Some(m) = ean_module3(w, i, EAN8_RUNS, 67, 19) else { return .None }
-    let data: Vec<u8> = []
-    for d in 0..8u64 {
-        let at = i + 3 + d * 4 + if d > 3 { 5 } else { 0 }
-        if !push_digit(mut data, ean_digit(w, at, m, false)) { return .None }
-    }
-    if !ean_checksum_ok(data) { return .None }
-    .Some(Read { format: ID_EAN_8, flags: 0, data, end: i + EAN8_RUNS })
-}
-
-/// The best of symbols `from..107` for six runs, or 999. Comparing edge-to-similar-edge distances as
-/// well as widths keeps uniformly fat or thin bars readable.
-priv fn code128_symbol(w: [i64], i: u64, from: u64) -> u64 {
-    let sum: i64 = 0
-    for k in 0..6u64 { sum += w[i + k] }
-    let table: [u8] = CODE128
-    let best: u64 = 999
-    let least = sum * 5
-    let second = least
-    for s in from..107 {
-        let miss: i64 = 0
-        let previous: i64 = 0
-        for k in 0..6u64 {
-            let off = w[i + k] * 11 - (table[s * 6 + k] - '0').to_i64() * sum
-            miss += off.abs()
-            if k > 0 { miss += (off + previous).abs() }
-            previous = off
-            if miss >= second { break }
-        }
-        if miss < least {
-            second = least
-            least = miss
-            best = s
-        } else if miss < second {
-            second = miss
-        }
-    }
-    if (second - least) * MARGIN < sum { 999 } else { best }
-}
-
-priv fn read_code128(w: [i64], i: u64) -> Option<Read> {
-    let unit: i64 = 0
-    for k in 0..6u64 { unit += w[i + k] }
-    // All three start symbols open with a two-module bar and a one-module space.
-    if w[i] <= w[i + 1] || !quiet(w, i - 1, unit * 5 / 11) { return .None }
-    let start = code128_symbol(w, i, 103)
-    if start > 105 { return .None }
-    let codes: Vec<u64> = [start]
-    let at = i + 6
-    loop {
-        if at + 7 >= w.len() { return .None }
-        let sum: i64 = 0
-        for k in 0..6u64 { sum += w[at + k] }
-        if sum * 4 < unit * 3 || sum * 4 > unit * 5 { return .None }
-        let s = code128_symbol(w, at, 0)
-        if s == 106 { break }
-        if s > 102 { return .None }
-        codes.push(s)
-        at += 6
-    }
-    let end = at + 7
-    if !quiet(w, end, unit * 5 / 11) || codes.len() < 3 { return .None }
-    let check = codes[codes.len() - 1]
-    codes.truncate(codes.len() - 1)
-    let sum = start
-    for k in 1..codes.len() { sum += codes[k] * k }
-    if sum % 103 != check { return .None }
-    let data: Vec<u8> = []
-    let flags = code128_text(codes, mut data)
-    if data.len() == 0 { return .None }
-    .Some(Read { format: ID_CODE_128, flags, data, end })
-}
-
-/// Expands code sets A, B and C into Latin-1 bytes. FNC1 up front marks GS1; later ones are GS.
-pub fn code128_text(codes: [u64], mut out: Vec<u8>) -> u8 {
-    let set = codes[0] - 103
-    let flags: u8 = 0
-    let shift = false
-    let high = false
-    let high_once = false
-    for k in 1..codes.len() {
-        let c = codes[k]
-        let active = if shift { 1 - set } else { set }
-        shift = false
-        if c == 102 {
-            if k == 1 { flags = FLAG_GS1 } else { out.push(29) }
-        } else if active == 2 {
-            if c < 100 {
-                out.push((c / 10).to_u8() + '0')
-                out.push((c % 10).to_u8() + '0')
-            } else {
-                set = if c == 100 { 1 } else { 0 }
-            }
-        } else if c < 96 {
-            let ch = if active == 1 || c < 64 { c + 32 } else { c - 64 }
-            if high != high_once { ch += 128 }
-            high_once = false
-            out.push(ch.to_u8())
-        } else if c == 98 {
-            shift = true
-        } else if c == 99 {
-            set = 2
-        } else if (c == 100 && active == 1) || (c == 101 && active == 0) {
-            // FNC4: once for the next character, twice to latch.
-            if high_once {
-                high = !high
-                high_once = false
-            } else {
-                high_once = true
-            }
-        } else if c == 100 {
-            set = 1
-        } else if c == 101 {
-            set = 0
-        }
-    }
-    flags
 }

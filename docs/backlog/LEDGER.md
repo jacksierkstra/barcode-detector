@@ -14,7 +14,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | BD-008 | Shrink the wasm module without losing functionality | done | P2 |
 | BD-009 | Read 1D barcodes from real phone pictures | done | P1 |
 | BD-010 | Read the Data Matrix in the phone photo | done | P3 |
-| BD-011 | Prepare for 1D formats without a checksum | todo | P1 |
+| BD-011 | Prepare for 1D formats without a checksum | done | P1 |
 | BD-012 | Read Code 39 | todo | P1 |
 | BD-013 | Read Interleaved 2 of 5 | todo | P1 |
 | BD-014 | Read Codabar | todo | P2 |

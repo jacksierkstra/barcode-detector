@@ -26,6 +26,7 @@ Blood is new and changes fast, so do not write it from memory. `blood guide` has
 
 - Format ids and the record layout in `src/root.blood` are read by `lib/wasm.ts` (`FORMATS`, `readResults`).
   Change both sides together.
-- Every decoder verifies a checksum or error correction before it reports. A misread is worse than a miss.
+- A misread is worse than a miss. A decoder verifies the checksum or error correction before it reports; a format that
+  may lack one needs the extra proof of ADR-0003.
 
 Check: `node scripts/agent-check.mjs blood wasm`

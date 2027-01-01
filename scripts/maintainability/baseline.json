@@ -8,8 +8,6 @@
     "blood-metrics | blood/complexity | src/datamatrix.blood | barcode.label has # branches, maximum #": 1,
     "blood-metrics | blood/complexity | src/datamatrix.blood | barcode.opposite has # branches, maximum #": 1,
     "blood-metrics | blood/complexity | src/image.blood | barcode.binarize has # branches, maximum #": 1,
-    "blood-metrics | blood/complexity | src/linear.blood | barcode.code#_text has # branches, maximum #": 1,
-    "blood-metrics | blood/complexity | src/linear.blood | barcode.read_code# has # branches, maximum #": 1,
     "blood-metrics | blood/complexity | src/qr.blood | barcode.decode_qr has # branches, maximum #": 1,
     "blood-metrics | blood/complexity | src/qr.blood | barcode.find_alignment has # branches, maximum #": 1,
     "blood-metrics | blood/complexity | src/rs.blood | barcode.Field.repair has # branches, maximum #": 1,

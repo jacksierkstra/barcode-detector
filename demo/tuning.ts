@@ -1,4 +1,4 @@
-import { BarcodeFormat, ScanMode, type Region, type ScannerOptions } from '@jacksierkstra/barcode-detector'
+import { BarcodeFormat, DEFAULT_FORMATS, ScanMode, type Region, type ScannerOptions } from '@jacksierkstra/barcode-detector'
 import { CAMERA } from './camera.ts'
 import { FORMAT_NAMES } from './results.ts'
 import { element } from './dom.ts'
@@ -25,15 +25,15 @@ export function addFormats(parent: HTMLElement): void {
 /** Reads the form. Options at their default are left out, so the shown code has only what matters. */
 export function settingsOf(form: HTMLFormElement): Settings {
   const data = new FormData(form)
-  const all = Object.values(BarcodeFormat)
-  const formats = all.filter((format) => data.getAll('format').includes(format))
+  const formats = Object.values(BarcodeFormat).filter((format) => data.getAll('format').includes(format))
+  const isDefault = formats.length === DEFAULT_FORMATS.length && formats.every((format) => DEFAULT_FORMATS.includes(format))
   const maxSize = Number(data.get('maxSize'))
   const region = REGIONS[String(data.get('region'))]
   return {
     worker: data.has('worker'),
     scanner: {
       ...(data.has('single') && { mode: ScanMode.Single }),
-      ...(formats.length < all.length && { formats }),
+      ...(!isDefault && { formats }),
       ...(region && { region }),
       ...(maxSize && { maxSize }),
       maxFps: Number(data.get('maxFps')),

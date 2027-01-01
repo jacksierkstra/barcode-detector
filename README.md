@@ -1,7 +1,7 @@
 # barcode-detector
 
 A small barcode reader written in [Blood](https://github.com/anomalyco/blood) and compiled to
-WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 66 KB
+WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 67 KB
 (32 KB gzipped) with no imports and no SIMD; the compiled TypeScript adds 9 KB gzipped. No dependencies.
 
 **[Try the demo](https://jacksierkstra.github.io/barcode-detector/)** with your camera or an image.
@@ -77,7 +77,7 @@ All but `maxFps` and `worker` also work on `detect`.
 | `maxFps` (default 15) | Half the frames is half the work |
 | `region` | Examines only a part, in fractions: `{ x: 0, y: 0.25, width: 1, height: 0.5 }` |
 | `maxSize` | Shrinks frames to this many pixels on the longest side. Keep at least 2.5 pixels per module (the narrowest bar or square); below that, codes get missed |
-| `formats` | 1D, QR and Data Matrix each cost time. One 1D format costs as much as all four |
+| `formats` (default `DEFAULT_FORMATS`) | 1D, QR and Data Matrix each cost time. One 1D format costs as much as all four |
 | `worker: true` | Same work, but off the page's thread, so the page stays smooth. Browsers only |
 
 A lower camera resolution in `getUserMedia` saves more than `maxSize`, because the smaller frame is also cheaper to
@@ -90,7 +90,7 @@ Needs Blood 0.0.25, Node, `make`, clang 16+ and `wasm-ld` (or Rust, whose bundle
 ```sh
 npm ci                   # TypeScript and the analysers
 npm run build            # dist/: barcode.wasm, ES modules and type declarations
-npm test                 # unit tests, build, type checks, 222 symbols under 18 distortions, a phone photo, API and scanner tests
+npm test                 # unit tests, build, type checks, 222 symbols under 18 distortions, a phone photo, random blurred codes, API and scanner tests
 npm run test:browser     # every browser source and the demo page in headless Chromium, with a fake camera
 npm run build:demo       # site/: the demo page, from dist/
 npm run bench
@@ -142,7 +142,8 @@ It returns the number of records in `out`, `-1` for bad arguments or `-2` if `ou
 
 ## Layout
 
-`src/image.blood` thresholds the image for `qr` and `datamatrix`; `runs` measures bars and spaces; `linear`, `qr` and `datamatrix` find and decode;
+`src/image.blood` thresholds the image for `qr` and `datamatrix`; `runs` measures bars and spaces; `linear`, `qr` and `datamatrix` find codes;
+`ean` and `code128` decode for `linear`;
 `grid` (perspective sampling), `rs` (Reed-Solomon) and `util` are shared; `root` is the export.
 
 In `lib/`, `scanner` runs the modes and events, `frames` follows live sources, `pixels` turns a source into pixels,

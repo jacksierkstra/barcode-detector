@@ -1,0 +1,75 @@
+// Random codes, blurred until they no longer read: a blurred code may be missed, never misread.
+// To cover another 1D format, add an encoder to `encoders`.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { BarcodeFormat, createDetector } from '../dist/index.js'
+import { random } from '../demo/symbol.ts'
+
+/** Widths of bars and spaces in turn, per character. */
+const EAN = ['3211', '2221', '2122', '1411', '1132', '1231', '1114', '1312', '1213', '3112']
+const EAN_EVEN = [0, 11, 13, 14, 19, 25, 28, 21, 22, 26]
+const CODE_128 = '212222222122222221121223121322131222122213122312132212221213221312231212112232122132122231113222123122123221223211221132221231213212223112312131311222321122321221312212322112322211212123212321232121111323131123131321112313132113132311211313231113231311112133112331132131113123113321133121313121211331231131213113213311213131311123311321331121312113312311332111314111221411431111111224111422121124121421141122141221112214112412122114122411142112142211241211221114413111241112134111111242121142121241114212124112124211411212421112421211212141214121412121111143111341131141114113114311411113411311113141114131311141411131211412211214211232233111'.match(/\d{6}/g)
+
+/** Every 1D format at once: one may be misread as another. */
+const FORMATS = Object.values(BarcodeFormat).filter((format) => !['qr_code', 'data_matrix'].includes(format))
+const PER_BLUR = 400
+/** Blur as the sigma of a Gaussian, in modules. Up to the first `SHARP` of them every code must be read. */
+const BLURS = [0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.7]
+const SHARP = 2
+const SCALES = [2, 3, 4.3, 7]
+const ROWS = 24
+
+/** Each returns a random text and the widths of its symbol, starting with a bar. */
+const encoders = {
+  ean_13(int) {
+    const digits = [1 + int(9), ...Array.from({ length: 11 }, () => int(10))]
+    digits.push((10 - (digits.reduce((sum, d, i) => sum + d * (i % 2 ? 3 : 1), 0) % 10)) % 10)
+    const left = digits.slice(1, 7).map((d, i) => ((EAN_EVEN[digits[0]] >> (5 - i)) & 1 ? [...EAN[d]].reverse().join('') : EAN[d]))
+    const right = digits.slice(7).map((d) => EAN[d])
+    return { text: digits.join(''), widths: ['111', ...left, '11111', ...right, '111'].join('') }
+  },
+  code_128(int) {
+    const values = Array.from({ length: 5 + int(10) }, () => int(95))
+    const check = values.reduce((sum, v, i) => sum + v * (i + 1), 104) % 103
+    const widths = [104, ...values, check].map((v) => CODE_128[v]).join('') + '2331112'
+    return { text: String.fromCharCode(...values.map((v) => v + 32)), widths }
+  },
+}
+
+/** The share of a Gaussian below `z` standard deviations (Abramowitz and Stegun 26.2.17). */
+function below(z) {
+  if (z < 0) return 1 - below(-z)
+  const t = 1 / (1 + 0.2316419 * z)
+  const tail = t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))))
+  return 1 - (Math.exp((-z * z) / 2) / Math.sqrt(2 * Math.PI)) * tail
+}
+
+/** Draws the symbol as a few grainy rows, out of focus, at a random offset within a pixel. */
+function draw(widths, { scale, blur, rand }) {
+  const edges = [(10 + rand()) * scale]
+  for (const w of widths) edges.push(edges.at(-1) + w * scale)
+  const width = Math.ceil(edges.at(-1) + 11 * scale)
+  const sigma = Math.max(0.3, blur * scale)
+  const line = Array.from({ length: width }, (_, x) => 190 - 130 * edges.reduce((ink, edge, i) => ink + (i % 2 ? -1 : 1) * below((x + 0.5 - edge) / sigma), 0))
+  const data = Uint8Array.from({ length: width * ROWS }, (_, i) => Math.round(line[i % width] + (rand() - 0.5) * 20))
+  return { data, width, height: ROWS }
+}
+
+const detector = await createDetector()
+for (const [format, encode] of Object.entries(encoders)) test(`${format} is never misread`, async (t) => {
+  const rand = random(77)
+  const int = (n) => Math.floor(rand() * n)
+  const wrong = []
+  for (const [step, blur] of BLURS.entries()) {
+    let read = 0
+    for (let i = 0; i < PER_BLUR; i++) {
+      const { text, widths } = encode(int)
+      const codes = await detector.detect(draw(widths, { scale: SCALES[i % SCALES.length], blur, rand }), { formats: FORMATS })
+      if (codes.some((c) => c.text === text)) read++
+      for (const c of codes) if (c.text !== text) wrong.push(`${text} as ${c.format} ${c.text}`)
+    }
+    t.diagnostic(`blur ${blur}: ${read}/${PER_BLUR} read`)
+    if (step < SHARP) assert.equal(read, PER_BLUR, `blur ${blur}`)
+  }
+  assert.deepEqual(wrong, [])
+})

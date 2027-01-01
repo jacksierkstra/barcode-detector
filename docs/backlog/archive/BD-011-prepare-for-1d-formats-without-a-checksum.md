@@ -3,7 +3,7 @@ id: BD-011
 title: Prepare for 1D formats without a checksum
 area: src
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [src/AGENTS.md]
 optional_context: [docs/adr/0002-typescript-layer-with-scanner-and-worker.md, docs/backlog/archive/BD-009-read-1d-from-phone-pictures.md]
@@ -68,3 +68,13 @@ None.
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+- ADR-0003 records both decisions; `src/AGENTS.md` refers to it.
+- `src/linear.blood` only finds and confirms. `src/ean.blood` and `src/code128.blood` decode. A new format is a file
+  and a line in `read_at`. Results are identical to the old module, corners included, on 301 test frames.
+- `DEFAULT_FORMATS` is exported, and the demo compares its selection with it.
+- `test/misread.test.mjs`: 2,800 random codes per format at seven strengths of blur, no misreads. It runs in the `wasm`
+  check and in CI, and batch runs may not change it without approval.
+- The extra proof moved to BD-012, its first user: here it would be dead code.
+- The module went from 66,364 to 66,811 bytes (gzip 32,143 to 32,252).
+- Two Code 128 functions over the complexity limit were split, so the maintainability baseline lost two entries.
