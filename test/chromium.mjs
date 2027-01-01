@@ -1,6 +1,6 @@
 // Runs a page in headless Chromium, with a barcode video as its camera. Set CHROMIUM to use another binary.
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -18,8 +18,8 @@ function writeVideo(file) {
   writeFileSync(file, Buffer.concat([Buffer.from('YUV4MPEG2 W640 H480 F30:1 Ip A1:1 C420jpeg\n'), ...Array.from({ length: 10 }, () => [Buffer.from('FRAME\n'), camera.luma, chroma]).flat()]))
 }
 
-/** Opens `path` on a server that answers with `serve`, and returns the results that the page posts to /done. */
-export async function runInChromium(serve, path = '/') {
+/** Opens `path` on a server that answers with `serve`, and returns the results that the page posts to /done within `seconds`. */
+export async function runInChromium(serve, path = '/', seconds = 45) {
   const dir = mkdtempSync(join(tmpdir(), 'barcode-'))
   writeVideo(join(dir, 'camera.y4m'))
   let finish
@@ -34,13 +34,28 @@ export async function runInChromium(serve, path = '/') {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   // A new profile opens its own things after a few seconds. That hides the page, and hidden pages get no video frames.
   const browser = spawn(process.env.CHROMIUM ?? 'chromium', ['--headless=new', '--window-size=1280,900', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--disable-component-update', '--disable-default-apps', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${join(dir, 'camera.y4m')}`, `http://127.0.0.1:${server.address().port}${path}`], { stdio: 'ignore' })
-  const results = await Promise.race([finished, new Promise((resolve) => setTimeout(resolve, 45000, { browser: 'no answer within 45 s' }).unref())])
+  const results = await Promise.race([finished, new Promise((resolve) => setTimeout(resolve, seconds * 1000, { browser: `no answer within ${seconds} s` }).unref())])
   const gone = new Promise((resolve) => browser.once('exit', resolve))
   browser.kill()
   await gone
   server.close()
   rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
   return results
+}
+
+/** GitHub Pages serves the site from this folder, not from the root. */
+export const BASE = '/barcode-detector/'
+
+/** Serves the built site, with `script` added to one of its pages. */
+export function serveSite(page, script) {
+  return (request, response) => {
+    const name = request.url.startsWith(BASE) ? request.url.slice(BASE.length) || 'index.html' : ''
+    const file = new URL(`../site/${name}`, import.meta.url)
+    if (!/^[\w/-]+\.\w+$/.test(name) || !existsSync(file)) return response.writeHead(404).end()
+    response.setHeader('content-type', TYPES[name.split('.').pop()])
+    const content = readFileSync(file)
+    response.end(name === page ? `${content}<script type="module">${script}</script>` : content)
+  }
 }
 
 /** Prints every result; anything but `ok` fails the process. */

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmark on your phone: barcode-detector</title>
+<meta name="description" content="Measures how fast this phone reads a fixed film of barcodes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23fff' d='M0 0h16v16H0z'/%3E%3Cpath d='M2 3h2v10H2zM5 3h1v10H5zM8 3h3v10H8zM13 3h1v10h-1z'/%3E%3Cpath fill='%23e10600' d='M0 7.5h16v1H0z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{ "imports": { "@jacksierkstra/barcode-detector": "./lib/index.js" } }</script>
+<script type="module" src="./scan.js"></script>
+</head>
+<body>
+<header>
+  <h1>Benchmark</h1>
+  <p>Open <strong>jacksierkstra.github.io/barcode-detector/benchmark.html</strong> on a computer, then start the camera here. Hold the phone sideways.</p>
+</header>
+
+<noscript><p class="notice">The benchmark needs JavaScript.</p></noscript>
+
+<main>
+<div class="frame"><div id="view"></div></div>
+<progress id="progress" max="1" value="0" aria-label="How far the film is" hidden></progress>
+<div class="under"><p id="status" role="status"></p><button type="button" id="start" disabled>Start the camera</button></div>
+
+<section id="results-panel" aria-labelledby="results-title" hidden>
+  <h2 id="results-title">Your results</h2>
+  <p>Milliseconds from the moment a barcode appears until its text is known, without the fixed delay of screen and camera. They are precise to about one camera frame.</p>
+  <div class="times"><table id="times"></table></div>
+  <h3>Share them</h3>
+  <p>This opens a new issue on GitHub with the text below, which includes your browser and camera. Nothing is sent until you submit it there. If the form is empty, copy the text.</p>
+  <p><a id="issue" class="button" target="_blank" rel="noopener">Open an issue on GitHub</a></p>
+  <div id="issue-code" class="code"><pre tabindex="0" aria-label="Text of the issue"><code id="issue-text"></code></pre></div>
+</section>
+<p class="hint">Everything runs in this page. Your camera is not sent anywhere.</p>
+</main>
+</body>
+</html>

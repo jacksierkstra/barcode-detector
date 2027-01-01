@@ -1,9 +1,5 @@
 // Uses the built demo page the way a visitor does, in headless Chromium: `npm run build:demo && node test/demo.mjs`.
-import { existsSync, readFileSync } from 'node:fs'
-import { camera, report, runInChromium, TYPES } from './chromium.mjs'
-
-/** GitHub Pages serves the site from this folder, not from the root. */
-const BASE = '/barcode-detector/'
+import { BASE, camera, report, runInChromium, serveSite } from './chromium.mjs'
 
 async function visit(want) {
   const results = {}
@@ -106,12 +102,5 @@ async function visit(want) {
   await fetch('/done', { method: 'POST', body: JSON.stringify(results) })
 }
 
-report(await runInChromium((request, response) => {
-  if (request.url === '/luma') return response.end(camera.luma)
-  const name = request.url.startsWith(BASE) ? request.url.slice(BASE.length) || 'index.html' : ''
-  const file = new URL(`../site/${name}`, import.meta.url)
-  if (!/^[\w/-]+\.\w+$/.test(name) || !existsSync(file)) return response.writeHead(404).end()
-  response.setHeader('content-type', TYPES[name.split('.').pop()])
-  const content = readFileSync(file)
-  response.end(name === 'index.html' ? `${content}<script type="module">(${visit})(${JSON.stringify(camera.text)})</script>` : content)
-}, BASE))
+const site = serveSite('index.html', `(${visit})(${JSON.stringify(camera.text)})`)
+report(await runInChromium((request, response) => (request.url === '/luma' ? response.end(camera.luma) : site(request, response)), BASE))

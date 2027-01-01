@@ -35,7 +35,7 @@ runs:
       shell: bash
     - run: npx --no -- tsc -p test
       shell: bash
-    - run: node --test test/api.test.mjs test/scanner.test.mjs test/decode.test.mjs test/misread.test.mjs
+    - run: node --test test/api.test.mjs test/scanner.test.mjs test/decode.test.mjs test/misread.test.mjs test/benchmark.test.mjs
       shell: bash
     - run: npm run build:demo
       shell: bash

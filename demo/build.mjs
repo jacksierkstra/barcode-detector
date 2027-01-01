@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
+import { CARDS } from '../demo/film.ts'
 import { fixtures } from '../test/render.mjs'
 
 const root = new URL('../', import.meta.url)
@@ -11,7 +12,7 @@ if (!existsSync(at('dist/barcode.wasm')) || !existsSync(at('dist/index.js'))) th
 
 rmSync(at('site'), { recursive: true, force: true })
 execFileSync(process.execPath, [at('node_modules/typescript/bin/tsc'), '-p', at('demo')], { stdio: 'inherit' })
-for (const file of ['index.html', 'style.css']) cpSync(at(`demo/${file}`), at(`site/${file}`))
+for (const file of ['index.html', 'benchmark.html', 'scan.html', 'style.css']) cpSync(at(`demo/${file}`), at(`site/${file}`))
 // The worker and the wasm file have to stay next to index.js.
 cpSync(at('dist'), at('site/lib'), { recursive: true, filter: (path) => !path.endsWith('.d.ts') })
 
@@ -21,11 +22,17 @@ const picks = [
   ['qr_code', 'https://jacksierkstra.github.io/barcode-detector/'],
   ['data_matrix', 'Hello'], ['data_matrix', '010950110153000310ABC123\x1d17251231'],
 ]
-const symbols = picks.map(([format, text]) => {
+const pick = ([format, text]) => {
   const symbol = fixtures.find((f) => f.format === format && f.text === text)
   if (!symbol) throw new Error(`no ${format} fixture says ${text}`)
   return { format, text, gs1: symbol.gs1, rows: symbol.rows }
-})
+}
+const benchmark = {
+  version: JSON.parse(readFileSync(at('package.json'), 'utf8')).version,
+  commit: process.env.GITHUB_SHA ?? 'local',
+  cards: CARDS.map(({ format, text }) => pick([format, text])),
+  phonePage: pick(['qr_code', 'https://jacksierkstra.github.io/barcode-detector/scan.html']),
+}
 /** Gzipped size of all files of a kind together, as in a bundle. */
 const gzipped = (extension) => gzipSync(Buffer.concat(readdirSync(at('dist')).filter((file) => file.endsWith(extension)).map((file) => readFileSync(at(`dist/${file}`)))), { level: 9 }).length
-writeFileSync(at('site/data.json'), JSON.stringify({ sizes: { wasm: gzipped('.wasm'), js: gzipped('.js') }, symbols }))
+writeFileSync(at('site/data.json'), JSON.stringify({ sizes: { wasm: gzipped('.wasm'), js: gzipped('.js') }, symbols: picks.map(pick), benchmark }))

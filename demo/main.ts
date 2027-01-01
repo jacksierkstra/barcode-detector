@@ -1,5 +1,6 @@
 import { StopReason } from '@jacksierkstra/barcode-detector'
 import { cameraMessage, openCamera } from './camera.ts'
+import { loadData } from './data.ts'
 import { byId, copyButton } from './dom.ts'
 import type { Feed } from './feed.ts'
 import { printLabel } from './label.ts'
@@ -8,21 +9,13 @@ import { find, isSample, openFile, openSample } from './picture.ts'
 import { Results } from './results.ts'
 import { Scene } from './scene.ts'
 import { Stage } from './stage.ts'
-import type { SymbolData } from './symbol.ts'
+import { median } from './stats.ts'
 import { startTorture } from './torture.ts'
 import { addFormats, codeFor, settingsOf } from './tuning.ts'
 
-/** Written by `build.mjs`. Sizes are gzipped bytes. */
-interface Data {
-  sizes: { wasm: number; js: number }
-  symbols: SymbolData[]
-}
-
 type SourceName = 'scene' | 'camera' | 'image'
 
-const response = await fetch('./data.json')
-if (!response.ok) throw new Error(`could not load the demo data: HTTP ${response.status}`)
-const { sizes, symbols } = (await response.json()) as Data
+const { sizes, symbols } = await loadData()
 
 const form = byId('tuning', HTMLFormElement)
 const code = byId('code', HTMLElement)
@@ -53,8 +46,7 @@ const stage = new Stage(byId('view', HTMLElement), new Overlay(byId('overlay', H
   detected: (barcodes) => results.add(barcodes),
   examined: (duration) => {
     durations = [duration, ...durations].slice(0, 30)
-    const median = durations.toSorted((a, b) => a - b)[durations.length >> 1]
-    speed.textContent = `${median.toFixed(1)} ms`
+    speed.textContent = `${median(durations).toFixed(1)} ms`
   },
   stopped: (reason) => {
     status.textContent = source === 'camera' && reason === StopReason.Ended ? 'The camera stopped.' : (STOPPED[reason] ?? '')

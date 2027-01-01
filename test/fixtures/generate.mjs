@@ -21,7 +21,7 @@ const cases = [
   ['code_11', 'CODE11', '1234567', '--vers=2'], ['code_11', 'CODE11', '6012-6933-46', '--vers=2'], ['code_11', 'CODE11', '12345677', '--vers=1'],
   ['code_11', 'CODE11', '123456779'], ['code_11', 'CODE11', '0123456789-06'], ['code_11', 'CODE11', '50-3'],
   ['qr_code', 'QRCODE', '12345678'], ['qr_code', 'QRCODE', 'HELLO WORLD $%*+-./:'], ['qr_code', 'QRCODE', 'https://example.com/?q=barcode'],
-  ['qr_code', 'QRCODE', 'https://jacksierkstra.github.io/barcode-detector/'],
+  ['qr_code', 'QRCODE', 'https://jacksierkstra.github.io/barcode-detector/'], ['qr_code', 'QRCODE', 'https://jacksierkstra.github.io/barcode-detector/scan.html'],
   ['qr_code', 'QRCODE', 'Größe é'], ['qr_code', 'QRCODE', '日本語テキスト'], ['qr_code', 'QRCODE', 'Ünï – €uro 😀', '--eci=26'],
   ['qr_code', 'QRCODE', '[01]09501101530003[10]AB%123[17]251231', '--gs1'],
   ['data_matrix', 'DATAMATRIX', 'Hello'], ['data_matrix', 'DATAMATRIX', '1234567890'], ['data_matrix', 'DATAMATRIX', 'ALL CAPS C40 TEXT 123'],
