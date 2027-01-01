@@ -3,7 +3,7 @@ id: BD-018
 title: Add a benchmark page for phones
 area: demo
 priority: P2
-status: in_progress
+status: done
 depends_on: []
 required_context: []
 optional_context: []
@@ -60,3 +60,14 @@ None.
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+Delivered 2027-01-01: `demo/benchmark.html` plays the film, `demo/scan.html` follows it and fills in a GitHub issue.
+
+- The phone learns the film's clock from EAN-13 codes that hold the film time. On a Galaxy S25 the clocks moved 3 to 5 ms apart
+  during a film.
+- Set 01 had an easy and a hard card per format. The phone read all of it (GitHub issue 2), and the times only showed its frame rate.
+- Set 02 has three steps per format and reports the share of frames in which a card was read. The phone read the easy cards in
+  98 to 100% of the frames, and three of the twelve harder ones (GitHub issue 3). That run was at size 0.80, below the
+  advised 0.85, and the page accepted it. BD-019 fixes that.
+- Getting the pixels of a frame took the phone longer than decoding them: BD-020.
+- `browser` now takes about two minutes, because its test plays a whole film.
