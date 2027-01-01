@@ -224,15 +224,48 @@ priv fn read_blob(b: Bitmap, shape: Vec<Point>, spans: Vec<Span>, blobs: Vec<Blo
         if ((u.x * v.x + u.y * v.y) / (lu * lv)).abs() > 0.5 { continue }
         if !is_solid(b, corner, p, v, [1.0, 2.0, 3.0, lu / 60.0, lu / 25.0]) { continue }
         if !is_solid(b, corner, q, u, [1.0, 2.0, 3.0, lv / 60.0, lv / 25.0]) { continue }
-        // A frame that is solid all round, such as a QR finder, has no dotted sides.
-        let far = corner.along(u, 1.0, v, 1.0)
-        let back_u = Point { x: -u.x, y: -u.y }
-        let back_v = Point { x: -v.x, y: -v.y }
-        if is_solid(b, p, far, back_u, [1.0, 2.0]) || is_solid(b, q, far, back_v, [1.0, 2.0]) { continue }
-        let (up, right) = if cross(u, v) > 0.0 { (p, q) } else { (q, p) }
-        if read_corner(b, corner, up, right, spans, blobs, field) is .Some(f) { return .Some(f) }
+        let far = if n == 4 { shape[(i + 2) % 4] } else { corner.along(u, 1.0, v, 1.0) }
+        let quad = if cross(u, v) > 0.0 { [p, far, q, corner] } else { [q, far, p, corner] }
+        let found: Option<Found> = if !is_outlined(b, quad) {
+            read_corner(b, corner, quad[0], quad[2], spans, blobs, field)
+        } else if n == 4 && within_outline(b, mut quad) {
+            read_quad(b, quad, field)
+        } else {
+            .None
+        }
+        if found is .Some(f) { return .Some(f) }
     }
     .None
+}
+
+/// Whether a side at `quad[1]`, which should be dotted, is solid. Then a line is drawn around the symbol, or
+/// this is no symbol, such as a QR finder.
+priv fn is_outlined(b: Bitmap, quad: [Point; 4]) -> bool {
+    is_solid(b, quad[0], quad[1], step_from(quad[0], quad[3], 1.0), [1.0, 2.0])
+        || is_solid(b, quad[2], quad[1], step_from(quad[2], quad[3], 1.0), [1.0, 2.0])
+}
+
+/// Moves the corners to the middle of the line that runs along the two sides at `quad[1]`. False if the
+/// other two sides are no thicker than that line: then they are not the solid L.
+priv fn within_outline(b: Bitmap, mut quad: [Point; 4]) -> bool {
+    let from = quad
+    let thick: f64 = 0.0
+    for i in [0u64, 2] {
+        let inward = step_from(from[1], from[2 - i], 1.0)
+        let depth: f64 = 1.0
+        while depth < 12.0 && is_solid(b, from[i], from[1], inward, [depth]) { depth += 1.0 }
+        thick = std.f64.max(thick, depth - 0.5)
+    }
+    for i in [0u64, 2] {
+        if !is_solid(b, from[i], from[3], step_from(from[3], from[2 - i], 1.0), [thick + 1.0]) { return false }
+    }
+    for i in 0..4u64 {
+        let p = from[i]
+        let next = from[(i + 1) % 4]
+        let back = from[(i + 3) % 4]
+        quad[i] = p.along(step_from(p, next, p.dist(next)), thick / 2.0, step_from(p, back, p.dist(back)), thick / 2.0)
+    }
+    true
 }
 
 /// The corner opposite the L, where the tangents along the two dotted sides meet.
@@ -298,36 +331,41 @@ priv fn border_score(b: Bitmap, h: Homography, s: [u64; 7]) -> u64 {
 priv fn read_corner(b: Bitmap, corner: Point, up: Point, right: Point, spans: Vec<Span>, blobs: Vec<Blob>, field: Field) -> Option<Found> {
     let u = step_from(corner, right, 1.0)
     let v = step_from(corner, up, 1.0)
-    let tall = corner.dist(up)
-    let wide = corner.dist(right)
     for far in [opposite(corner, up, right, spans, blobs), corner.along(u, 1.0, v, 1.0)] {
-        let plain = [up, far, right, corner]
-        let mirrored = [right, far, up, corner]
-        let fits: Vec<Fit> = []
-        for i in 0..30u64 {
-            for flip in [false, true] {
-                let s = dm_size(i)
-                let stretch = wide * s[0].to_f64() / (tall * s[1].to_f64())
-                if flip { stretch = tall * s[0].to_f64() / (wide * s[1].to_f64()) }
-                if stretch < 0.6 || stretch > 1.67 { continue }
-                let score = border_score(b, unit_to_quad(if flip { mirrored } else { plain }), s)
-                if score >= 750 { fits.push(Fit { size: i, flip, score }) }
-            }
+        if read_quad(b, [up, far, right, corner], field) is .Some(f) { return .Some(f) }
+    }
+    .None
+}
+
+/// Tries the symbol sizes that fit `quad`, which has the corner of the solid L last.
+priv fn read_quad(b: Bitmap, quad: [Point; 4], field: Field) -> Option<Found> {
+    let tall = quad[3].dist(quad[0])
+    let wide = quad[3].dist(quad[2])
+    let mirrored = [quad[2], quad[1], quad[0], quad[3]]
+    let fits: Vec<Fit> = []
+    for i in 0..30u64 {
+        for flip in [false, true] {
+            let s = dm_size(i)
+            let stretch = wide * s[0].to_f64() / (tall * s[1].to_f64())
+            if flip { stretch = tall * s[0].to_f64() / (wide * s[1].to_f64()) }
+            if stretch < 0.6 || stretch > 1.67 { continue }
+            let score = border_score(b, unit_to_quad(if flip { mirrored } else { quad }), s)
+            if score >= 750 { fits.push(Fit { size: i, flip, score }) }
         }
-        let best = ranked([-f.score.to_f64() for f in fits])
-        for k in 0..std.num.min(fits.len(), 6) {
-            let fit = fits[best[k]]
-            let s = dm_size(fit.size)
-            let quad = tune(b, if fit.flip { mirrored } else { plain }, s, fit.score)
-            let rows = s[0].to_f64()
-            let cols = s[1].to_f64()
-            let zero = Point { x: 0.0, y: 0.0 }
-            let modules = [zero, Point { x: cols, y: 0.0 }, Point { x: cols, y: rows }, Point { x: 0.0, y: rows }]
-            let g = sample(b, quad_to_quad(modules, quad), s[0], s[1])
-            if decode_dm(g, s, field) is .Some(f) {
-                f.corners = quad
-                return .Some(f)
-            }
+    }
+    let best = ranked([-f.score.to_f64() for f in fits])
+    for k in 0..std.num.min(fits.len(), 6) {
+        let fit = fits[best[k]]
+        let s = dm_size(fit.size)
+        let tuned = tune(b, if fit.flip { mirrored } else { quad }, s, fit.score)
+        let rows = s[0].to_f64()
+        let cols = s[1].to_f64()
+        let zero = Point { x: 0.0, y: 0.0 }
+        let modules = [zero, Point { x: cols, y: 0.0 }, Point { x: cols, y: rows }, Point { x: 0.0, y: rows }]
+        let g = sample(b, quad_to_quad(modules, tuned), s[0], s[1])
+        if decode_dm(g, s, field) is .Some(f) {
+            f.corners = tuned
+            return .Some(f)
         }
     }
     .None

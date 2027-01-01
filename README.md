@@ -1,8 +1,8 @@
 # barcode-detector
 
 A small barcode reader written in [Blood](https://github.com/anomalyco/blood) and compiled to
-WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 65 KB
-(31 KB gzipped) with no imports and no SIMD; the compiled TypeScript adds 9 KB gzipped. No dependencies.
+WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 66 KB
+(32 KB gzipped) with no imports and no SIMD; the compiled TypeScript adds 9 KB gzipped. No dependencies.
 
 **[Try the demo](https://jacksierkstra.github.io/barcode-detector/)** with your camera or an image.
 

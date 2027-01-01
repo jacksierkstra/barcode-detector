@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { createDetector, Detector } from '../dist/index.js'
 import { random, render } from '../demo/symbol.ts'
-import { clutter, fixtures } from './render.mjs'
+import { clutter, fixtures, phonePhoto } from './render.mjs'
 
 const wasm = readFileSync(new URL('../dist/barcode.wasm', import.meta.url))
 const detector = await createDetector()
@@ -49,6 +49,10 @@ test('RGBA, padded rows and grey pixels give the same answer', async () => {
   // Black ink on transparent paper.
   data.forEach((v, i) => rgba.set([0, 0, 0, 255 - v], i * 4))
   assert.equal((await detector.detect({ data: rgba, width, height }))[0]?.text, f.text)
+})
+
+test('a Data Matrix with a line drawn around it, photographed from a screen', async () => {
+  assert.deepEqual(texts(await detector.detect(phonePhoto, { formats: ['data_matrix'] })), ['data_matrix Hello'])
 })
 
 test('several symbols in one frame, each at its place', async () => {
