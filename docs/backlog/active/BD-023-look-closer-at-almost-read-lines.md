@@ -16,8 +16,8 @@ touches_harness: true
 `scan_lines` in `src/linear.blood` reads one of every `lines / 96` lines. In a phone's 1080×1920 frame that is every 20th row, so
 a code of 60 rows gets three tries, of which two must agree. It only takes lines closer together after a first read.
 
-In 12 frames of a Galaxy S25, with 5 or 6 EAN-13 codes each, BD-021 reads 18 codes. With every row examined it reads 29, and
-zbar reads 21. Neither way gave this library a wrong code; zbar gave four.
+In 10 frames of a Galaxy S25, with 5 or 6 EAN-13 codes each, this library reads 19 codes since BD-021. With every row examined it
+reads 27, and zbar reads 20. Neither way gave this library a wrong code.
 
 ## Must Follow
 
@@ -37,7 +37,7 @@ zbar reads 21. Neither way gave this library a wrong code; zbar gave four.
 
 ## Acceptance Criteria
 
-- In the same 12 frames, clearly more than 18 codes are read and nothing is read that is not there.
+- In the same 10 frames, clearly more than 19 codes are read and nothing is read that is not there.
 - `test/misread.test.mjs` finds no misread in any format.
 - `npm run bench` is at most 10% slower for `DEFAULT_FORMATS`. The outcome has the numbers.
 
@@ -52,8 +52,8 @@ zbar reads 21. Neither way gave this library a wrong code; zbar gave four.
 
 ## Dependencies
 
-BD-021. The 12 frames show the owner's desk and screen, so they are not in the repository: they are in `.scratch/` on the
-owner's computer.
+BD-021. The 10 frames are only on the owner's computer, in `.scratch/frames/`, which git ignores. Everything outside the
+barcodes is blanked. `node .scratch/ean/frames.mjs` counts the codes.
 
 ## Verification
 
