@@ -56,14 +56,14 @@ test('a Data Matrix with a line drawn around it, photographed from a screen', as
   assert.deepEqual(texts(await detector.detect(phonePhoto, { formats: ['data_matrix'] })), ['data_matrix Hello'])
 })
 
-for (const [format, file, text] of [['code_39', 'phone-code-39', '123456789'], ['itf', 'phone-itf', '1234567895'], ['codabar', 'phone-codabar', 'A123456789B']]) {
+for (const [format, file, text] of [['code_39', 'phone-code-39', '123456789'], ['itf', 'phone-itf', '1234567895'], ['codabar', 'phone-codabar', 'A123456789B'], ['code_11', 'phone-code-11', '1234567']]) {
   test(`${format}, filmed from a screen`, async () => {
     const data = new Uint8Array(gunzipSync(readFileSync(new URL(`./fixtures/${file}.grey.gz`, import.meta.url))))
     assert.deepEqual(texts(await detector.detect({ data, width: 660, height: 180 }, { formats: [format] })), [`${format} ${text}`])
   })
 }
 
-test('a part of an Interleaved 2 of 5 or a Codabar is never read as a shorter code', async () => {
+test('a part of an Interleaved 2 of 5, a Codabar or a Code 11 is never read as a shorter code', async () => {
   const wrong = []
   let whole = 0
   const check = async (symbol, image, how) => {
@@ -72,7 +72,7 @@ test('a part of an Interleaved 2 of 5 or a Codabar is never read as a shorter co
       else wrong.push(`${symbol.text} ${how} as ${text}`)
     }
   }
-  for (const symbol of fixtures.filter((f) => ['itf', 'codabar'].includes(f.format))) {
+  for (const symbol of fixtures.filter((f) => ['itf', 'codabar', 'code_11'].includes(f.format))) {
     const { data, width, height } = render(symbol, { scale: 2 })
     for (let cut = 4; cut < width - 4; cut += 2) for (const [from, to] of [[0, cut], [cut, width]]) {
       const part = new Uint8Array((to - from) * height)
@@ -107,6 +107,19 @@ test('a format without a checksum needs the extra proof', async () => {
   both.set(rows(symbol, 60, 100))
   both.set(rows(other, 0, 40), width * 40)
   assert.deepEqual(await read({ data: both, width, height: 80 }), [], 'another text in the same place')
+})
+
+test('a Code 11 needs the extra proof unless both check digits are right', async () => {
+  const lines = async (n, count) => {
+    const { data, width } = render(pick('code_11', n), { scale: 3 })
+    return texts(await detector.detect({ data: data.subarray(60 * width, (60 + count) * width), width, height: count }, { formats: ['code_11'] }))
+  }
+  assert.deepEqual(await lines(3, 2), ['code_11 123456779'], 'two check digits, two lines')
+  assert.deepEqual(await lines(2, 3), [], 'one check digit, three lines')
+  assert.deepEqual(await lines(2, 12), ['code_11 12345677'], 'one check digit, twelve lines')
+  // 7359953, in half modules. Three lines start at its first 3 and stop at its last, and read 4--4 backwards.
+  const slanted = { format: 'qr_code', text: '7359953', gs1: false, rows: Array(36).fill('CF833307CF8333E7CCF999F333E7CCF83333E0C') }
+  assert.deepEqual(await detector.detect(render(slanted, { scale: 8, angle: 20 }), { formats: ['code_11'] }), [])
 })
 
 test('several symbols in one frame, each at its place', async () => {

@@ -18,6 +18,8 @@ const cases = [
   ['itf', 'ITF14', '09501101530003'], ['itf', 'ITF14', '15400141288763', '--box'],
   ['codabar', 'CODABAR', 'A123456789B'], ['codabar', 'CODABAR', 'C0-$D'], ['codabar', 'CODABAR', 'B98:7/6.5+4A'], ['codabar', 'CODABAR', 'D31117013206375C'],
   ['code_93', 'CODE93', 'CODE 93-$/+%.'], ['code_93', 'CODE93', 'Code 93'], ['code_93', 'CODE93', '0123456789'], ['code_93', 'CODE93', 'a!~\t[?:@'], ['code_93', 'CODE93', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'],
+  ['code_11', 'CODE11', '1234567', '--vers=2'], ['code_11', 'CODE11', '6012-6933-46', '--vers=2'], ['code_11', 'CODE11', '12345677', '--vers=1'],
+  ['code_11', 'CODE11', '123456779'], ['code_11', 'CODE11', '0123456789-06'], ['code_11', 'CODE11', '50-3'],
   ['qr_code', 'QRCODE', '12345678'], ['qr_code', 'QRCODE', 'HELLO WORLD $%*+-./:'], ['qr_code', 'QRCODE', 'https://example.com/?q=barcode'],
   ['qr_code', 'QRCODE', 'https://jacksierkstra.github.io/barcode-detector/'],
   ['qr_code', 'QRCODE', 'Größe é'], ['qr_code', 'QRCODE', '日本語テキスト'], ['qr_code', 'QRCODE', 'Ünï – €uro 😀', '--eci=26'],
@@ -36,9 +38,12 @@ const framed = (row) => ['F'.repeat(row.length + 8), ...Array(10).fill(`F000${ro
 /** 1D symbols repeat (or extend) one row, so the first is enough. */
 const rowsOf = (format, rows, options) => (!/^(ean|upc|code|itf|codabar)/.test(format) ? rows : options.includes('--box') ? framed(rows[0]) : [rows[0]])
 
+/** How many check digits at the end of the text zint adds itself. */
+const checkDigits = (format, symbology, options) => (symbology === 'CODE11' ? 2 - Number(options[0]?.at(-1) ?? 0) : Number(format === 'ean_8' || symbology === 'ITF14'))
+
 const gs1Text = (text) => text.replace(/\[(\d+)\]/g, (_, ai, at) => (at && /\[10\][^[]*$/.test(text.slice(0, at)) ? '\x1d' : '') + ai)
 const fixtures = cases.map(([format, symbology, data, ...options]) => {
-  const args = [`--barcode=${symbology}`, ...options, '--dump', `--data=${format === 'ean_8' || symbology === 'ITF14' ? data.slice(0, -1) : data}`] // zint adds the check digit
+  const args = [`--barcode=${symbology}`, ...options, '--dump', `--data=${data.slice(0, data.length - checkDigits(format, symbology, options))}`]
   const out = execFileSync('zint', args, { encoding: 'utf8' }).trim().split('\n')
   // Hex digits, four modules each.
   const rows = out.map((line) => line.replaceAll(' ', ''))

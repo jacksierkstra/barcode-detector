@@ -1,0 +1,71 @@
+namespace barcode
+
+const CODE11_TEXT: str = "0123456789-*"
+/// Which of a character's five bars and spaces are wide, the first in the highest bit. The last is the start and stop.
+const CODE11: [u16; 12] = [0x01, 0x11, 0x09, 0x18, 0x05, 0x14, 0x0C, 0x03, 0x12, 0x10, 0x04, 0x06]
+const CODE11_LEAST: u64 = 4
+/// Wide and narrow must differ by this part of a character.
+const CODE11_MARGIN: i64 = 24
+
+/// The character whose five runs start at run `i`, or 0. Blur changes bars and spaces differently, so bars are only
+/// compared with bars and spaces with spaces. `size` is how wide the last character with two wide runs was.
+priv fn code11_char(w: [i64], i: u64, mut size: i64) -> u8 {
+    let c = w[i..i + 5]
+    let sum = total(c)
+    let bars = widest(c, 0, 1)
+    let two = widest(c, 0, 2)
+    let space = widest(c, 1, 1)
+    // At least one bar is wide and one narrow, which tells how much a wide space must differ.
+    let step = bars.gap + two.gap
+    let pattern = space.bits
+    if space.gap * 5 < step * 3 {
+        if space.gap * 5 > step * 2 { return 0 }
+        // Two bars are only wide without a wide space.
+        pattern = 0
+        if two.gap > bars.gap { std.mem.swap(mut bars, mut two) }
+        if two.gap * 3 > bars.gap * 2 { return 0 }
+    }
+    if bars.gap * CODE11_MARGIN < sum { return 0 }
+    pattern = pattern | bars.bits
+    // The width of the whole must agree: blur can make a space look wide, but hardly moves the ends.
+    let less = size - sum
+    if pattern & (pattern - 1) == 0 {
+        if less * 4 < step || less > step * 3 { return 0 }
+    } else {
+        if less.abs() > step { return 0 }
+        size = sum
+    }
+    let text: [u8] = CODE11_TEXT
+    for k in 0..12u64 { if CODE11[k] == pattern { return text[k] } }
+    0
+}
+
+/// Reads from start to stop. Nothing tells how many check digits there are, so they stay in the text.
+priv fn read_code11(w: [i64], i: u64) -> Option<Read> {
+    if i + 5 >= w.len() { return .None }
+    let size = total(w[i..i + 5])
+    // Nine modules when wide bars are three, so that blur may take one of the ten.
+    let margin = size
+    if w[i - 1] < margin || code11_char(w, i, mut size) != '*' { return .None }
+    let data: Vec<u8> = []
+    let at = i + 6
+    while at + 5 < w.len() {
+        let c = code11_char(w, at, mut size)
+        if c == 0 || w[at - 1] * 3 > size { return .None }
+        if c == '*' {
+            if data.len() < CODE11_LEAST || w[at + 5] < margin { return .None }
+            return .Some(Read { format: ID_CODE_11, flags: 0, data, end: at + 5 })
+        }
+        data.push(c)
+        at += 6
+    }
+    .None
+}
+
+/// Whether the text ends in two right check digits.
+pub fn code11_checked(data: [u8]) -> bool {
+    let values: Vec<u64> = []
+    for c in data { values.push(if c == '-' { 10 } else { (c - '0').to_u64() }) }
+    let n = values.len()
+    n > 2 && weighted(values[0..n - 2], 10) % 11 == values[n - 2] && weighted(values[0..n - 1], 9) % 11 == values[n - 1]
+}

@@ -1,14 +1,14 @@
 # barcode-detector
 
 A small barcode reader written in [Blood](https://github.com/anomalyco/blood) and compiled to
-WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 75 KB
+WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 77 KB
 (36 KB gzipped) with no imports and no SIMD; the compiled TypeScript adds 9 KB gzipped. No dependencies.
 
 **[Try the demo](https://jacksierkstra.github.io/barcode-detector/)** with your camera or an image.
 
 Reads **EAN-13, EAN-8, UPC-A, Code 128 / GS1-128, QR Code** and **Data Matrix** (ECC 200), several per
 image, in any quarter turn (2D codes at any angle), mirrored or not. **Code 39**,
-**Interleaved 2 of 5** (also ITF-14), **Codabar** and **Code 93** are read only when `formats` names them.
+**Interleaved 2 of 5** (also ITF-14), **Codabar**, **Code 93** and **Code 11** are read only when `formats` names them.
 
 ```sh
 npm install @jacksierkstra/barcode-detector
@@ -91,7 +91,7 @@ Needs Blood 0.0.25, Node, `make`, clang 16+ and `wasm-ld` (or Rust, whose bundle
 ```sh
 npm ci                   # TypeScript and the analysers
 npm run build            # dist/: barcode.wasm, ES modules and type declarations
-npm test                 # unit tests, build, type checks, 242 symbols under 18 distortions, phone pictures, random blurred codes, API and scanner tests
+npm test                 # unit tests, build, type checks, 248 symbols under 18 distortions, phone pictures, random blurred codes, API and scanner tests
 npm run test:browser     # every browser source and the demo page in headless Chromium, with a fake camera
 npm run build:demo       # site/: the demo page, from dist/
 npm run bench
@@ -135,6 +135,11 @@ Blood records before each trap; `make KEEP_TRAPS=1` keeps it, for debugging.
   A to D, are part of the text.
 - Code 93 always has two check characters, which are verified and left out of the text. Its shift pairs are turned into
   full ASCII. Codes that are split over several symbols are not joined.
+- Code 11 may have no, one or two check digits, and nothing in the symbol tells which. They stay in the text, which has at
+  least four characters. If the last two are right check digits, two agreeing scanlines with full quiet zones are enough;
+  otherwise it needs the proof of Interleaved 2 of 5, for the same reason. In one part of a slanted code
+  out of 121, the last two digits happen to be right, so a tilted code can, rarely, give a shorter text: check the
+  length if you know it.
 - Large QR codes (version 13 and up) can fail under strong perspective.
 - Not supported: light-on-dark codes, curved surfaces, heavy blur, and other formats.
 - Blood is pre-alpha. The compiler version is pinned in `package.blood`; expect work when upgrading.
@@ -154,7 +159,7 @@ It returns the number of records in `out`, `-1` for bad arguments or `-2` if `ou
 ## Layout
 
 `src/image.blood` thresholds the image for `qr` and `datamatrix`; `runs` measures bars and spaces; `linear`, `qr` and `datamatrix` find codes;
-`ean`, `code128`, `code39`, `itf`, `codabar` and `code93` decode for `linear`;
+`ean`, `code128`, `code39`, `itf`, `codabar`, `code93` and `code11` decode for `linear`;
 `grid` (perspective sampling), `rs` (Reed-Solomon) and `util` are shared; `root` is the export.
 
 In `lib/`, `scanner` runs the modes and events, `frames` follows live sources, `pixels` turns a source into pixels,

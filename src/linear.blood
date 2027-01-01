@@ -11,7 +11,7 @@ priv struct Track {
     reads: u64
     /// How far across the bars the same label may be read again, in pixels of the frame.
     gap: f64
-    /// For Interleaved 2 of 5: the line where its unbroken reads began, and whether they ever went on for long
+    /// For the formats in `PARTIAL`: the line where its unbroken reads began, and whether they ever went on for long
     /// enough to rule out a part of a longer code.
     since: i64
     whole: bool
@@ -23,11 +23,13 @@ priv struct Read { format: u8, flags: u8, data: Vec<u8>, end: u64 }
 /// Pictures with a longer side than this are also read at half their size.
 const HALVE_ABOVE: i64 = 640
 /// Formats that may lack a checksum and so need the extra proof of ADR-0003.
-const UNCHECKED: u32 = CODE_39 | ITF | CODABAR
+const UNCHECKED: u32 = CODE_39 | ITF | CODABAR | CODE_11
+/// Formats whose start and stop also occur inside a code, so that a slanted line may read a part of it.
+const PARTIAL: u32 = ITF | CODE_11
 /// How many lines must agree on a text with a checksum, and on one without.
 const LINES: u64 = 2
 const LINES_UNCHECKED: u64 = 3
-/// How many pixels apart the lines are that prove an Interleaved 2 of 5.
+/// How many pixels apart the lines are that prove a code in `PARTIAL`.
 const DENSE: i64 = 3
 
 /// Scans the picture, then ever smaller copies of it: halving averages away grain, which would
@@ -53,8 +55,8 @@ pub fn find_linear(luma: Luma, formats: u32, mut out: Vec<Found>) {
 /// Whether enough lines agree and, without a checksum, no line through the same place reads another text.
 priv fn proven(tracks: Vec<Track>, i: u64) -> bool {
     let found = tracks[i].found
-    if UNCHECKED >> found.format & 1 == 0 { return tracks[i].reads >= LINES }
-    if tracks[i].reads < LINES_UNCHECKED || (found.format == ID_ITF && !tracks[i].whole) { return false }
+    if UNCHECKED >> found.format & 1 == 0 || (found.format == ID_CODE_11 && code11_checked(found.data)) { return tracks[i].reads >= LINES }
+    if tracks[i].reads < LINES_UNCHECKED || (partial(found.format) && !tracks[i].whole) { return false }
     // `gap` is an eighth of the lines and every 96th is read, so this reaches the next line, past rows that
     // blend two texts.
     let next = tracks[i].gap / 12.0 + 3.0
@@ -63,6 +65,8 @@ priv fn proven(tracks: Vec<Track>, i: u64) -> bool {
     }
     true
 }
+
+priv fn partial(format: u8) -> bool { PARTIAL >> format & 1 == 1 }
 
 /// A single row or column of pixels has no half.
 priv fn halves(luma: Luma) -> bool {
@@ -84,7 +88,7 @@ priv fn scan_lines(luma: Luma, formats: u32, scale: f64, mut out: Vec<Track>) {
         while line < lines {
             let before = tracks.len()
             luma.edges(mut runs, line, column)
-            // Fewer runs than the shortest symbol (EAN-8) means there is nothing to read.
+            // Every symbol has more runs than this.
             if runs.width.len() >= 21 {
                 scan_runs(runs, formats, line, step, column, false, mut tracks)
                 Runs.reverse_of(mut back, runs)
@@ -118,15 +122,21 @@ priv fn near(a: Found, b: Found, column: bool, gap: f64) -> bool {
     c[0].x < o[2].x + dx && c[2].x + dx > o[0].x && c[0].y < o[2].y + dy && c[2].y + dy > o[0].y
 }
 
-/// The code whose first bar is run `i`. A new 1D format adds its decoder here.
+/// The code whose first bar is run `i`.
 priv fn read_at(w: [i64], i: u64, formats: u32) -> Option<Read> {
     if formats & (EAN_13 | UPC_A) != 0 { if read_ean13(w, i, formats) is .Some(hit) { return .Some(hit) } }
     if formats & EAN_8 != 0 { if read_ean8(w, i) is .Some(hit) { return .Some(hit) } }
     if formats & CODE_128 != 0 { if read_code128(w, i) is .Some(hit) { return .Some(hit) } }
+    read_requested(w, i, formats)
+}
+
+/// The same for the formats that are only read on request. A new 1D format adds its decoder here.
+priv fn read_requested(w: [i64], i: u64, formats: u32) -> Option<Read> {
     if formats & CODE_39 != 0 { if read_code39(w, i) is .Some(hit) { return .Some(hit) } }
     if formats & ITF != 0 { if read_itf(w, i) is .Some(hit) { return .Some(hit) } }
     if formats & CODABAR != 0 { if read_codabar(w, i) is .Some(hit) { return .Some(hit) } }
-    if formats & CODE_93 != 0 { return read_code93(w, i) }
+    if formats & CODE_93 != 0 { if read_code93(w, i) is .Some(hit) { return .Some(hit) } }
+    if formats & CODE_11 != 0 { return read_code11(w, i) }
     .None
 }
 
@@ -158,7 +168,7 @@ priv fn track(mut tracks: Vec<Track>, move r: Read, lo: i64, hi: i64, line: i64,
         if tracks[i].found.format != r.format || !same_bytes(tracks[i].found.data, r.data) { continue }
         // The same text further along the line, or after a clear gap, is another label.
         if lo >= tracks[i].hi || hi <= tracks[i].lo || line - tracks[i].last > step * 12 { continue }
-        if r.format == ID_ITF { Track.follow(mut tracks[i], lo, hi, line) }
+        if partial(r.format) { Track.follow(mut tracks[i], lo, hi, line) }
         tracks[i].lo = lo
         tracks[i].hi = hi
         tracks[i].last = line
@@ -181,24 +191,26 @@ priv fn track(mut tracks: Vec<Track>, move r: Read, lo: i64, hi: i64, line: i64,
     tracks.push(Track { found, column, flipped, lo, hi, last: line, reads: 1, gap: 0.0, since: line, whole: false })
 }
 
-/// Counts on or starts again at a next read of an Interleaved 2 of 5. Inside a longer code, a slanted line may see
+/// Counts on or starts again at a next read of a format in `PARTIAL`. Inside a longer code, a slanted line may see
 /// a start and a stop between two bars, but only until the next bar: at any angle, for at most half the width of a
 /// wide space and the part of a wide bar that passes for a narrow one. That is 2.5 modules, so 3 in a row are
 /// proof. In a code such as 565656 the next pair of digits gives the same text again. Up to 45 degrees, that read
 /// has moved further along the line than the lines are apart; beyond, it is more than 3 modules further down.
 priv fn Track.follow(mut t: Track, lo: i64, hi: i64, line: i64) {
-    // A digit takes three wide bars of three modules, or less, and so do the start and stop together.
-    let three = (hi - lo) / (3 * (t.found.data.len() + 1).to_i64())
+    let n = t.found.data.len().to_i64()
+    // A digit takes three wide bars of three modules, or less, and so do the start and stop together. A character of
+    // Code 11 takes eight modules or more when wide is three; when it is two, seven, but then 1.75 in a row are proof.
+    let three = if t.found.format == ID_ITF { (hi - lo) / (3 * (n + 1)) } else { (hi - lo) * 5 / (16 * (n + 2)) }
     let down = (line - t.last) * SUB
     if down > three || (lo - t.lo).abs() > down + SUB { t.since = line }
     if (line + 1 - t.since) * SUB >= three { t.whole = true }
 }
 
-/// Whether an Interleaved 2 of 5 on this line, or just before it, still needs lines close together.
+/// Whether a code in `PARTIAL` on this line, or just before it, still needs lines close together.
 priv fn unsettled(tracks: Vec<Track>, line: i64, column: bool) -> bool {
     for i in 0..tracks.len() {
         let t = tracks[i]
-        if t.found.format == ID_ITF && !t.whole && t.column == column && line - t.last <= DENSE { return true }
+        if partial(t.found.format) && !t.whole && t.column == column && line - t.last <= DENSE { return true }
     }
     false
 }

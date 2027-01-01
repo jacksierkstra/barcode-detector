@@ -9,6 +9,7 @@ export const BarcodeFormat = {
   Itf: 'itf',
   Codabar: 'codabar',
   Code93: 'code_93',
+  Code11: 'code_11',
 } as const
 /** What is looked for when `formats` is left out: formats added later must be asked for (ADR-0003). */
 export const DEFAULT_FORMATS: readonly BarcodeFormat[] = ['ean_13', 'ean_8', 'upc_a', 'code_128', 'qr_code', 'data_matrix']

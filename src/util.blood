@@ -85,6 +85,14 @@ pub fn total(runs: [i64]) -> i64 {
     sum
 }
 
+/// The sum for a check character of Code 93 or 11: weights count up from the right and start again after `most`.
+pub fn weighted(values: [u64], most: u64) -> u64 {
+    let sum: u64 = 0
+    let n = values.len()
+    for k in 0..n { sum += values[k] * ((n - 1 - k) % most + 1) }
+    sum
+}
+
 /// The symbol, from number `from` on, that is closest to the six runs at `i`, or 999. `table` has six widths per
 /// symbol, `modules` together. Comparing edge-to-similar-edge distances as well as widths keeps uniformly fat or
 /// thin bars readable.

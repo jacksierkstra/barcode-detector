@@ -148,6 +148,39 @@ test "Codabar from ratio 2 to 3, its letters, least length and quiet zones" {
     }
 }
 
+/// The runs of a Code 11 symbol with wide bars and spaces of `wide` narrow ones.
+priv fn code11_runs(text: [u8], wide: i64, margin: i64) -> Vec<i64> {
+    let out: Vec<i64> = [margin]
+    let all: [u8] = CODE11_TEXT
+    for c in text {
+        for k in 0..12u64 {
+            if all[k] != c { continue }
+            for e in 0..5u16 { out.push(if CODE11[k] >> (4 - e) & 1 == 1 { wide } else { 32 }) }
+        }
+        out.push(32)
+    }
+    out[out.len() - 1] = margin
+    out
+}
+
+test "Code 11 from ratio 2 to 3, its least length and quiet zones" {
+    for wide in [64i64, 80, 96] {
+        let .Some(a) = read_code11(code11_runs("*0123456789-*", wide, 320), 1) else { assert false; return }
+        assert same_bytes(a.data, "0123456789-")
+        assert a.end == 78
+        assert read_code11(code11_runs("*0-90*", wide, 320), 1) is .Some(_)
+        assert read_code11(code11_runs("*0-9*", wide, 320), 1) is .None
+        assert read_code11(code11_runs("*1234*", wide, 192), 1) is .None
+        assert read_code11(code11_runs("*1234", wide, 320), 1) is .None
+        assert read_code11(code11_runs("1234*", wide, 320), 1) is .None
+    }
+}
+
+test "Code 11 check digits" {
+    for good in ["123456779", "50-3", "0123456789-06"] { assert code11_checked(good) }
+    for bad in ["1234567", "12345677", "123456778", "123456789", "50-4"] { assert !code11_checked(bad) }
+}
+
 test "QR segments: known message, and every cut-off version of it" {
     // Alphanumeric "HELLO WORLD", from ISO/IEC 18004.
     let data: Vec<u8> = [0x20, 0x5B, 0x0B, 0x78, 0xD1, 0x72, 0xDC, 0x4D, 0x43, 0x40, 0xEC, 0x11]

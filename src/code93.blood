@@ -13,7 +13,7 @@ priv fn read_code93(w: [i64], i: u64) -> Option<Read> {
     let values: Vec<u64> = []
     let .Some(end) = code93_values(w, i, mut values) else { return .None }
     let n = values.len()
-    if n < 3 || code93_check(values[0..n - 2], 20) != values[n - 2] || code93_check(values[0..n - 1], 15) != values[n - 1] { return .None }
+    if n < 3 || weighted(values[0..n - 2], 20) % 47 != values[n - 2] || weighted(values[0..n - 1], 15) % 47 != values[n - 1] { return .None }
     let data: Vec<u8> = []
     if !code93_text(values[0..n - 2], mut data) { return .None }
     .Some(Read { format: ID_CODE_93, flags: 0, data, end })
@@ -37,14 +37,6 @@ priv fn code93_values(w: [i64], i: u64, mut values: Vec<u64>) -> Option<u64> {
         values.push(value)
     }
     .None
-}
-
-/// The check character: weights count up from the right and start again after `most`.
-priv fn code93_check(values: [u64], most: u64) -> u64 {
-    let sum: u64 = 0
-    let n = values.len()
-    for k in 0..n { sum += values[k] * ((n - 1 - k) % most + 1) }
-    sum % 47
 }
 
 /// Turns values into ASCII, each shift and the letter after it into one character. Fails on a shift without a letter.

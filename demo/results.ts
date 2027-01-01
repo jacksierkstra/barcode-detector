@@ -15,6 +15,7 @@ export const FORMAT_NAMES: Record<BarcodeFormat, string> = {
   itf: 'Interleaved 2 of 5',
   codabar: 'Codabar',
   code_93: 'Code 93',
+  code_11: 'Code 11',
 }
 
 /** The list of what was read, newest first, each code once. */
