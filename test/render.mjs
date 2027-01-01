@@ -1,7 +1,30 @@
 import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { random } from '../demo/symbol.ts'
 
 export const fixtures = JSON.parse(readFileSync(new URL('./fixtures/fixtures.json', import.meta.url), 'utf8'))
+
+/** Six labels on a monitor, photographed with a Galaxy S25 and shrunk to what its camera preview delivers. */
+export const phonePhoto = {
+  data: new Uint8Array(gunzipSync(readFileSync(new URL('./fixtures/phone-photo.grey.gz', import.meta.url)))),
+  width: 666,
+  height: 356,
+}
+
+/** Blurs along the rows like a lens out of focus: two box filters, each `2 * radius + 1` pixels wide. */
+export function defocus({ data, width, height }, radius) {
+  let from = data
+  for (let pass = 0; pass < 2; pass++) {
+    const to = new Uint8Array(data.length)
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      let sum = 0
+      for (let d = -radius; d <= radius; d++) sum += from[y * width + Math.min(width - 1, Math.max(0, x + d))]
+      to[y * width + x] = Math.round(sum / (2 * radius + 1))
+    }
+    from = to
+  }
+  return { data: from, width, height }
+}
 
 /** A grainy desk-like scene: a light gradient, boxes, text-like strokes, and optionally `symbol` in the middle. */
 export function clutter(width, height, symbol, seed = 7) {

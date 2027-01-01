@@ -1,8 +1,8 @@
 # barcode-detector
 
 A small barcode reader written in [Blood](https://github.com/anomalyco/blood) and compiled to
-WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 62 KB
-(30 KB gzipped) with no imports and no SIMD; the compiled TypeScript adds 9 KB gzipped. No dependencies.
+WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 65 KB
+(31 KB gzipped) with no imports and no SIMD; the compiled TypeScript adds 9 KB gzipped. No dependencies.
 
 **[Try the demo](https://jacksierkstra.github.io/barcode-detector/)** with your camera or an image.
 
@@ -28,7 +28,9 @@ scanner.addEventListener(EventType.Stop, ({ reason }) => {
   camera.getTracks().forEach((track) => track.stop())
 })
 
-const camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+const camera = await navigator.mediaDevices.getUserMedia({
+  video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
+})
 scanner.start(camera)
 ```
 
@@ -79,7 +81,7 @@ All but `maxFps` and `worker` also work on `detect`.
 | `worker: true` | Same work, but off the page's thread, so the page stays smooth. Browsers only |
 
 A lower camera resolution in `getUserMedia` saves more than `maxSize`, because the smaller frame is also cheaper to
-read.
+read. Without a size, browsers may pick 640×480: a phone then has to come closer to a barcode than it can focus.
 
 ## Build and test
 
@@ -88,7 +90,7 @@ Needs Blood 0.0.25, Node, `make`, clang 16+ and `wasm-ld` (or Rust, whose bundle
 ```sh
 npm ci                   # TypeScript and the analysers
 npm run build            # dist/: barcode.wasm, ES modules and type declarations
-npm test                 # unit tests, build, type checks, 222 symbols under 18 distortions, API and scanner tests
+npm test                 # unit tests, build, type checks, 222 symbols under 18 distortions, a phone photo, API and scanner tests
 npm run test:browser     # every browser source and the demo page in headless Chromium, with a fake camera
 npm run build:demo       # site/: the demo page, from dist/
 npm run bench
@@ -101,19 +103,19 @@ Median milliseconds for a cluttered 1280×720 grey frame, Node 26 on an arm64 Li
 
 | Formats | ms |
 |---|---:|
-| 1D only | 2–3.5 |
+| 1D only | 2–4.5 |
 | QR only | 2.5 |
 | Data Matrix only | 3.5 |
-| all | 5–6 |
+| all | 6.5–9 |
 
 All formats, by frame size and option. `region` is the middle quarter of the frame, `maxSize` half its width:
 
 | Frame | ms | `region` | `maxSize` |
 |---|---:|---:|---:|
-| 1280×720 grey | 4.8 | 3.4 | 3.3 |
-| 1920×1080 grey | 9.0 | 4.5 | 5.2 |
-| 1920×1080 RGBA | 11.9 | 5.3 | 7.5 |
-| 3840×2160 RGBA | 38.8 | 12.3 | 23.7 |
+| 1280×720 grey | 6.6 | 3.7 | 4.1 |
+| 1920×1080 grey | 12.1 | 5.6 | 6.6 |
+| 1920×1080 RGBA | 15.1 | 6.8 | 9.9 |
+| 3840×2160 RGBA | 46.5 | 16.7 | 30.6 |
 
 `make OPT=2` trades a larger file for slightly faster detection. The build removes the source location that
 Blood records before each trap; `make KEEP_TRAPS=1` keeps it, for debugging.
@@ -140,7 +142,7 @@ It returns the number of records in `out`, `-1` for bad arguments or `-2` if `ou
 
 ## Layout
 
-`src/image.blood` thresholds the image; `linear`, `qr` and `datamatrix` find and decode;
+`src/image.blood` thresholds the image for `qr` and `datamatrix`; `runs` measures bars and spaces; `linear`, `qr` and `datamatrix` find and decode;
 `grid` (perspective sampling), `rs` (Reed-Solomon) and `util` are shared; `root` is the export.
 
 In `lib/`, `scanner` runs the modes and events, `frames` follows live sources, `pixels` turns a source into pixels,

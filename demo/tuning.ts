@@ -1,4 +1,5 @@
 import { BarcodeFormat, ScanMode, type Region, type ScannerOptions } from '@jacksierkstra/barcode-detector'
+import { CAMERA } from './camera.ts'
 import { FORMAT_NAMES } from './results.ts'
 import { element } from './dom.ts'
 
@@ -67,6 +68,10 @@ scanner.addEventListener(EventType.Detect, ({ barcodes }) => {
 })
 
 scanner.start(await navigator.mediaDevices.getUserMedia({
-  video: { facingMode: 'environment' },
+  video: {
+    facingMode: '${CAMERA.facingMode}',
+    width: { ideal: ${CAMERA.width.ideal} },
+    height: { ideal: ${CAMERA.height.ideal} },
+  },
 }))`
 }

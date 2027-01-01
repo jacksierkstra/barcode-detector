@@ -25,9 +25,11 @@ const MAX_PIXELS: u64 = 67_108_864
 /// A decoded symbol. Corners run clockwise from the symbol's own top left (1D: the image's).
 pub struct Found { format: u8, flags: u8, eci: u32, data: Vec<u8>, corners: [Point; 4] }
 
-pub fn detect(b: Bitmap, formats: u32) -> Vec<Found> {
+pub fn detect(luma: Luma, formats: u32) -> Vec<Found> {
     let out: Vec<Found> = []
-    if formats & (EAN_13 | EAN_8 | UPC_A | CODE_128) != 0 { find_linear(b, formats, mut out) }
+    if formats & (EAN_13 | EAN_8 | UPC_A | CODE_128) != 0 { find_linear(luma, formats, mut out) }
+    if formats & (QR | DATA_MATRIX) == 0 { return out }
+    let b = binarize(luma.px, luma.w.to_u64(), luma.h.to_u64())
     if formats & QR != 0 { find_qr(b, mut out) }
     if formats & DATA_MATRIX != 0 { find_data_matrix(b, mut out) }
     out
@@ -45,8 +47,8 @@ pub fn bd_detect(pixels: [u8], width: u32, height: u32, stride: u32, channels: u
     if w == 0 || h == 0 || w * h > MAX_PIXELS || (channels != 1 && channels != 4) { return BAD_ARGUMENT }
     if stride.to_u64() < row || pixels.len() < stride.to_u64() * (h - 1) + row { return BAD_ARGUMENT }
     let found = {
-        let luma = to_luma(pixels, w, h, stride.to_u64(), channels.to_u64())
-        detect(binarize(luma, w, h), formats)
+        let px = to_luma(pixels, w, h, stride.to_u64(), channels.to_u64())
+        detect(Luma { w: w.to_i64(), h: h.to_i64(), px }, formats)
     }
     let bytes: Vec<u8> = []
     for f in found {

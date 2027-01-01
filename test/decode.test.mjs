@@ -6,7 +6,7 @@ import { describe, test } from 'node:test'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { createDetector } from '../dist/index.js'
 import { render } from '../demo/symbol.ts'
-import { fixtures } from './render.mjs'
+import { defocus, fixtures, phonePhoto } from './render.mjs'
 
 const conditions = {
   'scale 2': { scale: 2 }, 'scale 3': { scale: 3 }, 'scale 4': { scale: 4 }, 'scale 9.3': { scale: 9.3 },
@@ -43,6 +43,26 @@ if (isMainThread) {
         assert.deepEqual(failures, [], 'not read')
       })
     }
+  })
+  describe('1D codes as a phone sees them', async () => {
+    const detector = await createDetector()
+    const linear = fixtures.filter((f) => /^(ean|upc|code_128)/.test(f.format) && f.text.length < 25)
+    const paper = { dark: 60, light: 190 }
+    test('a photo of a screen', async () => {
+      const codes = await detector.detect(phonePhoto, { formats: ['ean_13', 'ean_8', 'upc_a', 'code_128'] })
+      assert.deepEqual(codes.map((c) => c.text).sort(), ['036000291452', '4006381333931', '96385074', 'Hello, World!'])
+    })
+    const readAll = async (view) => {
+      for (const f of linear) assert.deepEqual((await detector.detect(view(f))).map((c) => c.text), [f.text], f.label)
+    }
+    test('grain on wide bars', () => readAll((f) => render(f, { ...paper, scale: 14, noise: 25 })))
+    test('out of focus', () => readAll((f) => defocus(render(f, { ...paper, scale: 8, angle: 2, noise: 4 }), 4)))
+    test('too far out of focus is never misread', async () => {
+      for (const f of linear) for (const radius of [5, 6]) {
+        const codes = await detector.detect(defocus(render(f, { ...paper, scale: 8, angle: 2, noise: 4 }), radius))
+        assert.ok(codes.every((c) => c.text === f.text), `${f.label} as ${codes.map((c) => c.text)}`)
+      }
+    })
   })
 } else {
   const detector = await createDetector()

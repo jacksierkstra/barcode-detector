@@ -44,6 +44,7 @@ section { padding: 40px 0; border-bottom: var(--rule); }
 .sources button + button { margin-left: -2px; }
 .bench { display: grid; grid-template-columns: minmax(0, 1fr) 340px; border: var(--rule); margin-top: -2px; }
 #samples { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px; border-bottom: 1px solid var(--ink); }
+#camera-hint { margin: 0; padding: 12px; border-bottom: 1px solid var(--ink); }
 .file { position: relative; display: inline-block; }
 .file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .file:focus-within { outline: 3px solid var(--red); outline-offset: 2px; }

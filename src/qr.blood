@@ -100,7 +100,7 @@ priv fn find_finders(b: Bitmap) -> Vec<Finder> {
     let step = std.num.clamp(b.h / 200, 1, 3)
     let y = step / 2
     while y < b.h {
-        Runs.fill(mut runs, b, y, false)
+        Runs.fill(mut runs, b, y)
         let i: u64 = 1
         while i + 5 < runs.width.len() {
             if is_finder(runs.width, i) {

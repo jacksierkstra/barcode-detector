@@ -260,3 +260,12 @@ test "bd_detect refuses sizes that do not fit the buffer" {
     assert bd_detect(px, m, m, m, 4, 63, mut out.items.slice_mut(0, 64)) == BAD_ARGUMENT
     assert bd_detect(px, 1, m, m, 1, 63, mut out.items.slice_mut(0, 64)) == BAD_ARGUMENT
 }
+
+test "bd_detect takes pictures too thin to halve" {
+    let px = Vec.zeroed_u8(6000)
+    let out = Vec.zeroed_u8(64)
+    for thin in 1..4u32 {
+        assert bd_detect(px, thin, 2000, thin, 1, 63, mut out.items.slice_mut(0, 64)) == 0
+        assert bd_detect(px, 2000, thin, 2000, 1, 63, mut out.items.slice_mut(0, 64)) == 0
+    }
+}

@@ -12,3 +12,5 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | BD-006 | Publish a demo page on GitHub Pages | done | P2 |
 | BD-007 | Publish the package to npm | done | P2 |
 | BD-008 | Shrink the wasm module without losing functionality | done | P2 |
+| BD-009 | Read 1D barcodes from real phone pictures | done | P1 |
+| BD-010 | Read the Data Matrix in the phone photo | todo | P3 |

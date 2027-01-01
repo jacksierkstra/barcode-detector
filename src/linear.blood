@@ -1,9 +1,5 @@
 namespace barcode
 
-/// Bar and space widths of one scanline. Even indexes are light, odd ones dark; the line always
-/// starts and ends light. `at[i]` is where run `i` starts.
-pub struct Runs { width: Vec<i64>, at: Vec<i64> }
-
 /// A 1D read that is waiting for a second scanline to confirm it.
 priv struct Track {
     found: Found
@@ -17,6 +13,8 @@ priv struct Track {
 
 priv struct Read { format: u8, flags: u8, data: Vec<u8>, end: u64 }
 
+/// Pictures with a longer side than this are also read at half their size.
+const HALVE_ABOVE: i64 = 640
 /// Digit widths for a left-hand odd (L) or right-hand (R) digit. Even (G) digits are mirrored.
 const EAN: [[i64; 4]; 10] = [
     [3, 2, 1, 1], [2, 2, 2, 1], [2, 1, 2, 2], [1, 4, 1, 1], [1, 1, 3, 2],
@@ -27,75 +25,80 @@ const PARITY: [u64; 10] = [0, 11, 13, 14, 19, 25, 28, 21, 22, 26]
 /// Six widths per Code 128 symbol: values 0-102, three starts, then stop without its last bar.
 const CODE128: str = "212222222122222221121223121322131222122213122312132212221213221312231212112232122132122231113222123122123221223211221132221231213212223112312131311222321122321221312212322112322211212123212321232121111323131123131321112313132113132311211313231113231311112133112331132131113123113321133121313121211331231131213113213311213131311123311321331121312113312311332111314111221411431111111224111422121124121421141122141221112214112412122114122411142112142211241211221114413111241112134111111242121142121241114212124112124211411212421112421211212141214121412121111143111341131141114113114311411113411311113141114131311141411131211412211214211232233111"
 
+/// The best match must beat the next by `1 / MARGIN` of a module (Code 128: counting widths and edges), or
+/// blur may have turned one digit into another that passes the checksum too.
+const MARGIN: i64 = 7
+/// How far off a digit is that matches nothing.
+const NO_MATCH: i64 = 1_000_000_000
+
 const EAN_RUNS: u64 = 59
 const EAN8_RUNS: u64 = 43
 
-pub fn find_linear(b: Bitmap, formats: u32, mut out: Vec<Found>) {
+/// Scans the picture, then ever smaller copies of it: halving averages away grain, which would
+/// break up wide bars, and narrow bars need every pixel.
+pub fn find_linear(luma: Luma, formats: u32, mut out: Vec<Found>) {
+    scan_lines(luma, formats, 1.0, mut out)
+    if !halves(luma) { return }
+    let scale: f64 = 2.0
+    let small = luma.halved()
+    scan_lines(small, formats, scale, mut out)
+    while halves(small) {
+        small = small.halved()
+        scale *= 2.0
+        scan_lines(small, formats, scale, mut out)
+    }
+}
+
+/// A single row or column of pixels has no half.
+priv fn halves(luma: Luma) -> bool {
+    std.num.max(luma.w, luma.h) > HALVE_ABOVE && std.num.min(luma.w, luma.h) > 1
+}
+
+/// Adds what at least two lines of the picture agree on. `scale` is how much smaller it is than the frame.
+priv fn scan_lines(luma: Luma, formats: u32, scale: f64, mut out: Vec<Found>) {
     let tracks: Vec<Track> = []
     let runs = Runs { width: [], at: [] }
     let back = Runs { width: [], at: [] }
     for pass in 0..2u64 {
         let column = pass == 1
-        let lines = if column { b.w } else { b.h }
+        let lines = if column { luma.w } else { luma.h }
         let step = std.num.max(lines / 96, 1)
+        // A first read is checked close by: few lines cross all of a slanted label.
+        let near = std.num.min(std.num.max(step / 4, 3), step)
         let line = step / 2
         while line < lines {
-            Runs.fill(mut runs, b, line, column)
+            let before = tracks.len()
+            luma.edges(mut runs, line, column)
             // Fewer runs than the shortest symbol (EAN-8) means there is nothing to read.
             if runs.width.len() >= 21 {
                 scan_runs(runs, formats, line, step, column, false, mut tracks)
                 Runs.reverse_of(mut back, runs)
                 scan_runs(back, formats, line, step, column, true, mut tracks)
             }
-            line += step
+            line += if tracks.len() > before { near } else { step }
         }
     }
     for t in move tracks {
-        if t.reads >= 2 { out.push(t.found) }
+        if t.reads < 2 { continue }
+        let gap = if t.column { luma.w } else { luma.h }.to_f64() / 8.0 * scale
+        let found = t.found
+        for k in 0..4u64 { found.corners[k] = Point { x: found.corners[k].x * scale, y: found.corners[k].y * scale } }
+        if !known(out, found, t.column, gap) { out.push(found) }
     }
 }
 
-pub fn Runs.fill(mut r: Runs, b: Bitmap, line: i64, column: bool) {
-    r.width.clear()
-    r.at.clear()
-    let n = if column { b.h } else { b.w }.to_u64()
-    let stride = if column { b.w.to_u64() } else { 1 }
-    let i = if column { line } else { line * b.w }.to_u64()
-    let bits: [u8] = b.bits
-    // Three neighbouring lines vote on each pixel, which removes speckle.
-    let side = if column { 1 } else { b.w }.to_u64()
-    let lines = if column { b.w } else { b.h }
-    if line == 0 || line + 1 == lines { side = 0 }
-    let current: u8 = 0
-    let start: u64 = 0
-    for k in 0..n {
-        let v = (bits[i - side] + bits[i] + bits[i + side]) / 2
-        if v != current {
-            r.add(start.to_i64(), (k - start).to_i64())
-            start = k
-            current = v
-        }
-        i += stride
+/// Whether the same text was already found in the same place. Two sizes of the picture may read
+/// different lines of one label, so across the bars it may be up to `gap` away.
+priv fn known(out: Vec<Found>, found: Found, column: bool, gap: f64) -> bool {
+    let dx: f64 = if column { gap } else { 0.0 }
+    let dy: f64 = if column { 0.0 } else { gap }
+    let c = found.corners
+    for i in 0..out.len() {
+        let o = out[i].corners
+        let apart = c[0].x >= o[2].x + dx || c[2].x + dx <= o[0].x || c[0].y >= o[2].y + dy || c[2].y + dy <= o[0].y
+        if !apart && out[i].format == found.format && same_bytes(out[i].data, found.data) { return true }
     }
-    r.add(start.to_i64(), (n - start).to_i64())
-    if current == 1 { r.add(n.to_i64(), 0) }
-}
-
-priv fn Runs.add(mut r: Runs, at: i64, width: i64) {
-    r.width.push(width)
-    r.at.push(at)
-}
-
-priv fn Runs.reverse_of(mut r: Runs, src: Runs) {
-    r.width.clear()
-    r.at.clear()
-    let i = src.width.len()
-    let pos: i64 = 0
-    while i > 0 {
-        i -= 1
-        r.add(pos, src.width[i])
-        pos += src.width[i]
-    }
+    false
 }
 
 priv fn scan_runs(r: Runs, formats: u32, line: i64, step: i64, column: bool, flipped: bool, mut tracks: Vec<Track>) {
@@ -121,8 +124,8 @@ priv fn scan_runs(r: Runs, formats: u32, line: i64, step: i64, column: bool, fli
 }
 
 priv fn track(mut tracks: Vec<Track>, move r: Read, lo: i64, hi: i64, line: i64, step: i64, column: bool, flipped: bool) {
-    let a = lo.to_f64()
-    let z = hi.to_f64()
+    let a = lo.to_f64() / SUB.to_f64()
+    let z = hi.to_f64() / SUB.to_f64()
     let top = line.to_f64()
     let bottom = top + 1.0
     for i in 0..tracks.len() {
@@ -157,10 +160,10 @@ priv fn quiet(w: [i64], i: u64, needed: i64) -> bool {
     w[i] >= needed || i == 0 || i + 1 == w.len()
 }
 
-/// `count` equal bars and spaces, each one module of `module3 / 3` pixels.
+/// `count` equal bars and spaces, each one module of `module3 / 3`.
 priv fn guard(w: [i64], i: u64, count: u64, module3: i64) -> bool {
     for k in i..i + count {
-        if w[k] * 6 < module3 || w[k] * 2 > module3 + 2 { return false }
+        if w[k] * 6 < module3 || w[k] * 2 > module3 + 2 * SUB { return false }
     }
     true
 }
@@ -172,17 +175,22 @@ priv struct Digit { value: u64, miss: i64 }
 priv fn ean_digit(line: [i64], i: u64, module3: i64, even: bool) -> Digit {
     let w = line[i..i + 4]
     let sum = w[0] + w[1] + w[2] + w[3]
-    let best = Digit { value: 99, miss: std.i64.MAX }
+    let best = Digit { value: 99, miss: NO_MATCH }
     if sum * 3 < module3 * 5 || sum * 3 > module3 * 9 { return best }
     let least = sum * 16 / 10 + 1
+    let second = NO_MATCH
     for d in 0..10u64 {
         let miss: i64 = 0
         for k in 0..4u64 { miss += (w[k] * 7 - EAN[d][if even { 3 - k } else { k }] * sum).abs() }
         if miss < least {
+            second = least
             least = miss
             best = Digit { value: d, miss }
+        } else if miss < second {
+            second = miss
         }
     }
+    if (second - least) * MARGIN < sum { best.value = 99 }
     best
 }
 
@@ -227,6 +235,7 @@ priv fn read_ean13(w: [i64], i: u64, formats: u32) -> Option<Read> {
         let at = i + 3 + d * 4
         let digit = ean_digit(w, at, m, false)
         let mirrored = ean_digit(w, at, m, true)
+        if (mirrored.miss - digit.miss).abs() * MARGIN * 3 < m * 7 { return .None }
         if mirrored.miss < digit.miss {
             digit = mirrored
             even += 32 >> d
@@ -268,6 +277,7 @@ priv fn code128_symbol(w: [i64], i: u64, from: u64) -> u64 {
     let table: [u8] = CODE128
     let best: u64 = 999
     let least = sum * 5
+    let second = least
     for s in from..107 {
         let miss: i64 = 0
         let previous: i64 = 0
@@ -276,13 +286,17 @@ priv fn code128_symbol(w: [i64], i: u64, from: u64) -> u64 {
             miss += off.abs()
             if k > 0 { miss += (off + previous).abs() }
             previous = off
+            if miss >= second { break }
         }
         if miss < least {
+            second = least
             least = miss
             best = s
+        } else if miss < second {
+            second = miss
         }
     }
-    best
+    if (second - least) * MARGIN < sum { 999 } else { best }
 }
 
 priv fn read_code128(w: [i64], i: u64) -> Option<Read> {

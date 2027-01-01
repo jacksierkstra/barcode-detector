@@ -1,0 +1,142 @@
+namespace barcode
+
+/// Bar and space widths of one line. Even indexes are light, odd ones dark; the line always
+/// starts and ends light. `at[i]` is where run `i` starts.
+pub struct Runs { width: Vec<i64>, at: Vec<i64> }
+
+/// Grey pixels, one byte each.
+pub struct Luma { pub w: i64, pub h: i64, pub px: Vec<u8> }
+
+/// `Luma.edges` measures in this fraction of a pixel.
+const SUB: i64 = 16
+/// The least difference, summed over three lines, that counts as an edge.
+const SWING: i32 = 72
+
+/// Runs in whole pixels.
+pub fn Runs.fill(mut r: Runs, b: Bitmap, y: i64) {
+    r.width.clear()
+    r.at.clear()
+    let w = b.w.to_u64()
+    let i = y.to_u64() * w
+    // Three neighbouring rows vote on each pixel, which removes speckle.
+    let side = if y == 0 || y + 1 == b.h { 0 } else { w }
+    let bits: [u8] = b.bits
+    let current: u8 = 0
+    let start: u64 = 0
+    for k in 0..w {
+        let v = (bits[i - side] + bits[i] + bits[i + side]) / 2
+        if v != current {
+            r.add(start.to_i64(), (k - start).to_i64())
+            start = k
+            current = v
+        }
+        i += 1
+    }
+    r.add(start.to_i64(), (w - start).to_i64())
+    if current == 1 { r.add(b.w, 0) }
+}
+
+/// The picture at half its size, each pixel the mean of four.
+pub fn Luma.halved(luma: Luma) -> Luma {
+    let w = luma.w.to_u64()
+    let small_w = w / 2
+    let small_h = luma.h.to_u64() / 2
+    let px = Vec.zeroed_u8(small_w * small_h)
+    for y in 0..small_h {
+        let top = luma.px.view_of()[y * 2 * w..y * 2 * w + w]
+        let low = luma.px.view_of()[(y * 2 + 1) * w..(y * 2 + 2) * w]
+        let dst = px.items.slice_mut(y * small_w, (y + 1) * small_w)
+        for x in 0..small_w {
+            let sum = top[x * 2].to_u32() + top[x * 2 + 1].to_u32() + low[x * 2].to_u32() + low[x * 2 + 1].to_u32()
+            dst[x] = (sum / 4).to_u8()
+        }
+    }
+    Luma { w: small_w.to_i64(), h: small_h.to_i64(), px }
+}
+
+/// The runs of a row or column in `1 / SUB` pixels. An edge lies where the grey value is halfway between the
+/// lightest and darkest point on either side, so blur and uneven light hardly move it.
+pub fn Luma.edges(luma: Luma, mut r: Runs, line: i64, column: bool) {
+    r.width.clear()
+    r.at.clear()
+    let n = if column { luma.h } else { luma.w }
+    let p = luma.profile(line, column)
+    let start: i64 = 0
+    let peak = p[0]
+    let peak_at: u64 = 0
+    let last = Peak { at: 0, value: 0 }
+    let swing = SWING
+    let sign: i32 = 1
+    for i in 1..n.to_u64() {
+        // Looks for the lightest point of a light run or, with the sign turned, the darkest of a dark one.
+        if (p[i] - peak) * sign > 0 {
+            peak = p[i]
+            peak_at = i
+        } else if (peak - p[i]) * sign > swing {
+            if r.width.len() > 0 || sign < 0 {
+                let edge = crossing(p, last, Peak { at: peak_at, value: peak })
+                r.add(start, edge - start)
+                start = edge
+            }
+            last = Peak { at: peak_at, value: peak }
+            swing = std.num.max((peak - p[i]).abs() / 3, SWING)
+            sign = -sign
+            peak = p[i]
+            peak_at = i
+        }
+    }
+    if sign < 0 || r.width.len() > 0 {
+        let edge = crossing(p, last, Peak { at: peak_at, value: peak })
+        r.add(start, edge - start)
+        start = edge
+    }
+    r.add(start, n * SUB - start)
+    if sign < 0 { r.add(n * SUB, 0) }
+}
+
+@derive(Copy)
+priv struct Peak { at: u64, value: i32 }
+
+/// The grey values along a line, each the sum of three neighbouring lines.
+priv fn Luma.profile(luma: Luma, line: i64, column: bool) -> Vec<i32> {
+    let (n, lines) = if column { (luma.h, luma.w) } else { (luma.w, luma.h) }
+    let stride = if column { luma.w.to_u64() } else { 1 }
+    let side = if line == 0 || line + 1 == lines { 0 } else if column { 1 } else { luma.w.to_u64() }
+    let i = if column { line } else { line * luma.w }.to_u64()
+    let px: [u8] = luma.px
+    let out = Vec.with_capacity<i32>(n.to_u64())
+    for _ in 0..n {
+        out.push(px[i - side].to_i32() + px[i].to_i32() + px[i + side].to_i32())
+        i += stride
+    }
+    out
+}
+
+/// Where the values between two peaks first pass their middle.
+priv fn crossing(p: [i32], from: Peak, to: Peak) -> i64 {
+    let middle = (from.value + to.value) / 2
+    let falling = from.value > to.value
+    let i = from.at + 1
+    while i < to.at && (p[i] > middle) == falling { i += 1 }
+    let before = p[i - 1]
+    let drop = before - p[i]
+    let part = if drop == 0 { 0 } else { (before - middle).to_i64() * SUB / drop.to_i64() }
+    i.to_i64() * SUB - SUB / 2 + part
+}
+
+priv fn Runs.add(mut r: Runs, at: i64, width: i64) {
+    r.at.push(at)
+    r.width.push(width)
+}
+
+pub fn Runs.reverse_of(mut r: Runs, src: Runs) {
+    r.width.clear()
+    r.at.clear()
+    let i = src.width.len()
+    let pos: i64 = 0
+    while i > 0 {
+        i -= 1
+        r.add(pos, src.width[i])
+        pos += src.width[i]
+    }
+}

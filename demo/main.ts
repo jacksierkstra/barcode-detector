@@ -30,6 +30,7 @@ const status = byId('status', HTMLElement)
 const speed = byId('speed', HTMLElement)
 const again = byId('again', HTMLButtonElement)
 const samples = byId('samples', HTMLElement)
+const cameraHint = byId('camera-hint', HTMLElement)
 const drop = byId('stage', HTMLElement)
 const results = new Results(byId('results', HTMLElement), byId('no-results', HTMLElement))
 
@@ -74,6 +75,7 @@ function fresh(): void {
 function markSource(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-source]')) button.ariaPressed = String(button.dataset.source === source)
   samples.hidden = source !== 'image'
+  cameraHint.hidden = source !== 'camera'
 }
 
 async function show(name: SourceName, open: () => Feed | Promise<Feed>, explain: (error: unknown) => string): Promise<void> {
