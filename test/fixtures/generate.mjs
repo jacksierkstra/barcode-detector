@@ -12,6 +12,8 @@ const cases = [
   ['code_128', 'CODE128', 'Hello, World!'], ['code_128', 'CODE128', '1234567890'], ['code_128', 'CODE128', 'AB\tcd12345678ef'],
   ['code_128', 'CODE128', 'Größe é'], ['code_128', 'CODE128', ascii(60)],
   ['code_128', 'GS1_128', '[00]387123450000000012'], ['code_128', 'GS1_128', '[01]09501101530003[10]ABC123[17]251231'],
+  ['code_39', 'CODE39', '123456789'], ['code_39', 'CODE39', 'A-1'], ['code_39', 'CODE39', '0ABCDEFGHIJKLMN'], ['code_39', 'CODE39', 'OPQRSTUVWXYZ $%'],
+  ['code_39', 'CODE39', '+/.-P'],
   ['qr_code', 'QRCODE', '12345678'], ['qr_code', 'QRCODE', 'HELLO WORLD $%*+-./:'], ['qr_code', 'QRCODE', 'https://example.com/?q=barcode'],
   ['qr_code', 'QRCODE', 'https://jacksierkstra.github.io/barcode-detector/'],
   ['qr_code', 'QRCODE', 'Größe é'], ['qr_code', 'QRCODE', '日本語テキスト'], ['qr_code', 'QRCODE', 'Ünï – €uro 😀', '--eci=26'],

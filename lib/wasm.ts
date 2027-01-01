@@ -4,7 +4,7 @@ import { BarcodeFormat, DEFAULT_FORMATS, type Barcode } from './types.ts'
 /** Formats by id, as `src/root.blood` numbers them. */
 const FORMATS: readonly BarcodeFormat[] = [
   BarcodeFormat.Ean13, BarcodeFormat.Ean8, BarcodeFormat.UpcA,
-  BarcodeFormat.Code128, BarcodeFormat.QrCode, BarcodeFormat.DataMatrix,
+  BarcodeFormat.Code128, BarcodeFormat.QrCode, BarcodeFormat.DataMatrix, BarcodeFormat.Code39,
 ]
 const FLAG_GS1 = 1
 const FLAG_KANJI = 2

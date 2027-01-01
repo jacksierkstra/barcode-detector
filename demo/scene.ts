@@ -24,7 +24,7 @@ const PLACES: Place[] = [
   { format: 'ean_8', x: 1075, y: 540, scale: 3 },
 ]
 
-/** Labels drifting over cardboard, with one code of every format. */
+/** Labels drifting over cardboard, with one code of every default format. */
 export class Scene implements Feed {
   element: HTMLCanvasElement
   #context: CanvasRenderingContext2D

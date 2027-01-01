@@ -8,7 +8,7 @@ const file = process.argv[2] ?? new URL('../dist/barcode.wasm', import.meta.url)
 const detector = await createDetector({ wasm: readFileSync(file) })
 const size = { width: 1280, height: 720 }
 const frames = { blank: { data: new Uint8Array(1280 * 720).fill(230), ...size }, clutter: clutter(1280, 720) }
-for (const format of ['ean_13', 'code_128', 'qr_code', 'data_matrix']) {
+for (const format of ['ean_13', 'code_128', 'code_39', 'qr_code', 'data_matrix']) {
   frames[format] = clutter(1280, 720, render(fixtures.find((f) => f.format === format), { scale: 4, angle: 5 }))
 }
 
@@ -22,13 +22,13 @@ async function median(frame, options) {
   return times.sort((a, b) => a - b)[times.length >> 1].toFixed(2)
 }
 
-const { Ean13, Ean8, UpcA, Code128, QrCode, DataMatrix } = BarcodeFormat
-const sets = { linear: [Ean13, Ean8, UpcA, Code128], qr_code: [QrCode], data_matrix: [DataMatrix], all: undefined }
+const { Ean13, Ean8, UpcA, Code128, Code39, QrCode, DataMatrix } = BarcodeFormat
+const sets = { linear: [Ean13, Ean8, UpcA, Code128], code_39: [Code39], qr_code: [QrCode], data_matrix: [DataMatrix], all: undefined }
 console.log('ms per frame'.padEnd(14), ...Object.keys(sets).map((s) => s.padStart(12)))
 for (const [name, frame] of Object.entries(frames)) {
   const row = []
   for (const formats of Object.values(sets)) row.push((await median(frame, { formats })).padStart(12))
-  const found = (await detector.detect(frame)).map((c) => c.format).join(',') || '-'
+  const found = (await detector.detect(frame, { formats: Object.values(BarcodeFormat) })).map((c) => c.format).join(',') || '-'
   console.log(name.padEnd(14), ...row, ` finds ${found}`)
 }
 

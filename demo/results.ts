@@ -11,6 +11,7 @@ export const FORMAT_NAMES: Record<BarcodeFormat, string> = {
   code_128: 'Code 128',
   qr_code: 'QR Code',
   data_matrix: 'Data Matrix',
+  code_39: 'Code 39',
 }
 
 /** The list of what was read, newest first, each code once. */

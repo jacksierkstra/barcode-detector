@@ -5,6 +5,7 @@ export const BarcodeFormat = {
   Code128: 'code_128',
   QrCode: 'qr_code',
   DataMatrix: 'data_matrix',
+  Code39: 'code_39',
 } as const
 /** What is looked for when `formats` is left out: formats added later must be asked for (ADR-0003). */
 export const DEFAULT_FORMATS: readonly BarcodeFormat[] = ['ean_13', 'ean_8', 'upc_a', 'code_128', 'qr_code', 'data_matrix']
@@ -62,7 +63,7 @@ export interface Region {
 }
 
 export interface DetectOptions {
-  /** Defaults to `DEFAULT_FORMATS`. The four 1D formats together cost about as much as one of them. */
+  /** Defaults to `DEFAULT_FORMATS`. All 1D formats together cost about as much as one of them. */
   formats?: readonly BarcodeFormat[]
   /** Looks only at this part of the frame. Defaults to all of it. */
   region?: Region

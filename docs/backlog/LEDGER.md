@@ -15,7 +15,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | BD-009 | Read 1D barcodes from real phone pictures | done | P1 |
 | BD-010 | Read the Data Matrix in the phone photo | done | P3 |
 | BD-011 | Prepare for 1D formats without a checksum | done | P1 |
-| BD-012 | Read Code 39 | todo | P1 |
+| BD-012 | Read Code 39 | done | P1 |
 | BD-013 | Read Interleaved 2 of 5 | todo | P1 |
 | BD-014 | Read Codabar | todo | P2 |
 | BD-015 | Read Code 93 | todo | P2 |

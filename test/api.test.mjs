@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { gunzipSync } from 'node:zlib'
 import { createDetector, Detector } from '../dist/index.js'
 import { random, render } from '../demo/symbol.ts'
 import { clutter, fixtures, phonePhoto } from './render.mjs'
@@ -53,6 +54,31 @@ test('RGBA, padded rows and grey pixels give the same answer', async () => {
 
 test('a Data Matrix with a line drawn around it, photographed from a screen', async () => {
   assert.deepEqual(texts(await detector.detect(phonePhoto, { formats: ['data_matrix'] })), ['data_matrix Hello'])
+})
+
+test('a Code 39 with bars of two pixels, filmed from a screen', async () => {
+  const data = new Uint8Array(gunzipSync(readFileSync(new URL('./fixtures/phone-code-39.grey.gz', import.meta.url))))
+  assert.deepEqual(texts(await detector.detect({ data, width: 660, height: 180 }, { formats: ['code_39'] })), ['code_39 123456789'])
+})
+
+test('a format without a checksum needs the extra proof', async () => {
+  const symbol = render(pick('code_39'), { scale: 3 })
+  const read = async (image) => texts(await detector.detect(image, { formats: ['code_39'] }))
+  const rows = ({ data, width }, from, to) => data.subarray(from * width, to * width)
+  const full = [`code_39 ${pick('code_39').text}`]
+  assert.deepEqual(await read(symbol), full)
+  assert.deepEqual(await detector.detect(symbol), [], 'not asked for')
+  const { width } = symbol
+  assert.deepEqual(await read({ data: rows(symbol, 60, 62), width, height: 2 }), [], 'two lines')
+  assert.deepEqual(await read({ data: rows(symbol, 60, 63), width, height: 3 }), full, 'three lines')
+  const cut = 20, narrow = new Uint8Array((width - cut) * 100)
+  for (let y = 0; y < 100; y++) narrow.set(rows(symbol, y + 40, y + 41).subarray(cut), y * (width - cut))
+  assert.deepEqual(await read({ data: narrow, width: width - cut, height: 100 }), [], 'quiet zone cut off by the edge')
+  const other = render(pick('code_39', 1), { scale: 3, width, height: 40 })
+  const both = new Uint8Array(width * 80)
+  both.set(rows(symbol, 60, 100))
+  both.set(rows(other, 0, 40), width * 40)
+  assert.deepEqual(await read({ data: both, width, height: 80 }), [], 'another text in the same place')
 })
 
 test('several symbols in one frame, each at its place', async () => {

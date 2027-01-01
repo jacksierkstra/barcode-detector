@@ -1,4 +1,4 @@
-import { createDetector, type Barcode } from '@jacksierkstra/barcode-detector'
+import { createDetector, DEFAULT_FORMATS, type Barcode } from '@jacksierkstra/barcode-detector'
 import { byId, element } from './dom.ts'
 import { readable } from './label.ts'
 import { greyPixels } from './picture.ts'
@@ -65,7 +65,7 @@ export async function startTorture(symbols: SymbolData[]): Promise<void> {
     const image = render(symbol, distortionOf(form))
     context.putImageData(greyPixels(image.data, SIDE, SIDE), 0, 0)
     const start = performance.now()
-    const codes = await detector.detect(image)
+    const codes = await detector.detect(image, { formats: [...DEFAULT_FORMATS, symbol.format] })
     const duration = performance.now() - start
     const verdict = verdictOf(codes, symbol)
     stamp.textContent = verdict

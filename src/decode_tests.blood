@@ -54,6 +54,33 @@ test "Code 128 code sets, shift, FNC1 and FNC4" {
     assert out.len() == 4 && out[1] == 9 && out[2] == 'b' && out[3] == 0xE9
 }
 
+/// The runs of a Code 39 symbol with wide bars of `wide` narrow ones.
+priv fn code39_runs(text: [u8], wide: i64, margin: i64) -> Vec<i64> {
+    let out: Vec<i64> = [margin]
+    let all: [u8] = CODE39_TEXT
+    for i in 0..text.len() {
+        for c in 0..all.len() {
+            if all[c] != text[i] { continue }
+            for k in 0..9u16 { out.push(if CODE39[c] >> (8 - k) & 1 == 1 { wide } else { 32 }) }
+        }
+        out.push(if i + 1 == text.len() { margin } else { 32 })
+    }
+    out
+}
+
+test "Code 39 from ratio 2 to 3, its least length and quiet zones" {
+    for wide in [64i64, 80, 96] {
+        let .Some(a) = read_code39(code39_runs("*0Z-. $/+%*", wide, 320), 1) else { assert false; return }
+        assert same_bytes(a.data, "0Z-. $/+%")
+        assert a.end == 110
+        assert read_code39(code39_runs("*A1B*", wide, 320), 1) is .Some(_)
+        assert read_code39(code39_runs("*A1*", wide, 320), 1) is .None
+        assert read_code39(code39_runs("*A1B*", wide, 160), 1) is .None
+        assert read_code39(code39_runs("*A1B", wide, 320), 1) is .None
+        assert read_code39(code39_runs("A1B*", wide, 320), 1) is .None
+    }
+}
+
 test "QR segments: known message, and every cut-off version of it" {
     // Alphanumeric "HELLO WORLD", from ISO/IEC 18004.
     let data: Vec<u8> = [0x20, 0x5B, 0x0B, 0x78, 0xD1, 0x72, 0xDC, 0x4D, 0x43, 0x40, 0xEC, 0x11]

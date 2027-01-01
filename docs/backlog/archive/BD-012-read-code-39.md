@@ -3,7 +3,7 @@ id: BD-012
 title: Read Code 39
 area: src
 priority: P1
-status: todo
+status: done
 depends_on: [BD-011]
 required_context: [src/AGENTS.md, docs/adr/0003-formats-without-a-checksum.md]
 optional_context: []
@@ -64,3 +64,27 @@ BD-011.
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+- `src/code39.blood` decodes, as id 6. Bars are compared only with bars and spaces only with spaces: blur makes a narrow space
+  between two wide bars as wide as a bar, so picking the three widest of the nine failed on the recording.
+- The extra proof is `proven` in `src/linear.blood`. A new format without a checksum adds its bit to `UNCHECKED`; its decoder
+  checks its own quiet zones, without `quiet`, and its own least length. Here that is three characters and three lines. The
+  tracks of all sizes of the picture are now judged together, so a line read at half size can contradict one at full size.
+- Two different Code 39 labels that almost touch (within 3 pixels plus one scanline step) contradict each other, and neither
+  is read.
+- The quiet zone is ten modules, but the decoder accepts 9 at a ratio of 3:1 and 7.2 at 2:1, because it measures a margin in
+  character widths.
+- `CODE39_MARGIN` was chosen on random blurred codes: 48 gave no misreads, 84 read a few more codes and gave one.
+- The recording: "123456789" is read from frames at about 27 s, cropped to the symbol, where its narrow bars are 2 pixels wide.
+  One crop is a test in `test/api.test.mjs`. Not every frame reads. Cropped only to the camera picture,
+  2 of 362 frames read: fewer scanlines then cross the label.
+  zbar reads some frames that this library does not, and the other way around.
+- The results of the six formats are identical to the old module, corners included, on 1,386 test frames, also with Code 39
+  requested.
+- `test/decode.test.mjs` had to change too, as it never asked for a format outside `DEFAULT_FORMATS`. `beyondReach` itself is
+  untouched, but a format that is read only on request is measured with the limits of Code 128. So Code 39 may be missed when
+  turned 45 or 200 degrees, tilted and turned, or under noise 50, as the acceptance criteria say. Later formats inherit this.
+- The demo leaves Code 39 unchecked, so that its settings stay the defaults.
+- Bench, milliseconds per 1280x720 frame with only Code 39: blank 1.33, clutter 1.96, a Code 39 label 2.13. All four older 1D
+  formats take 1.35, 2.15 and 2.33 on the same frames.
+- The module went from 66,811 to 69,252 bytes (gzip 32,252 to 33,325).

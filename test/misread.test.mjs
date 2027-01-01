@@ -9,6 +9,13 @@ import { random } from '../demo/symbol.ts'
 const EAN = ['3211', '2221', '2122', '1411', '1132', '1231', '1114', '1312', '1213', '3112']
 const EAN_EVEN = [0, 11, 13, 14, 19, 25, 28, 21, 22, 26]
 const CODE_128 = '212222222122222221121223121322131222122213122312132212221213221312231212112232122132122231113222123122123221223211221132221231213212223112312131311222321122321221312212322112322211212123212321232121111323131123131321112313132113132311211313231113231311112133112331132131113123113321133121313121211331231131213113213311213131311123311321331121312113312311332111314111221411431111111224111422121124121421141122141221112214112412122114122411142112142211241211221114413111241112134111111242121142121241114212124112124211411212421112421211212141214121412121111143111341131141114113114311411113411311113141114131311141411131211412211214211232233111'.match(/\d{6}/g)
+/** Which of the nine bars and spaces of a character are wide, the first in the highest bit. */
+const CODE_39 = {
+  0: 0x034, 1: 0x121, 2: 0x061, 3: 0x160, 4: 0x031, 5: 0x130, 6: 0x070, 7: 0x025, 8: 0x124, 9: 0x064, A: 0x109,
+  B: 0x049, C: 0x148, D: 0x019, E: 0x118, F: 0x058, G: 0x00d, H: 0x10c, I: 0x04c, J: 0x01c, K: 0x103, L: 0x043,
+  M: 0x142, N: 0x013, O: 0x112, P: 0x052, Q: 0x007, R: 0x106, S: 0x046, T: 0x016, U: 0x181, V: 0x0c1, W: 0x1c0,
+  X: 0x091, Y: 0x190, Z: 0x0d0, '-': 0x085, '.': 0x184, ' ': 0x0c4, $: 0x0a8, '/': 0x0a2, '+': 0x08a, '%': 0x02a,
+}
 
 /** Every 1D format at once: one may be misread as another. */
 const FORMATS = Object.values(BarcodeFormat).filter((format) => !['qr_code', 'data_matrix'].includes(format))
@@ -33,6 +40,13 @@ const encoders = {
     const check = values.reduce((sum, v, i) => sum + v * (i + 1), 104) % 103
     const widths = [104, ...values, check].map((v) => CODE_128[v]).join('') + '2331112'
     return { text: String.fromCharCode(...values.map((v) => v + 32)), widths }
+  },
+  code_39(int) {
+    const characters = Object.keys(CODE_39)
+    const text = Array.from({ length: 3 + int(10) }, () => characters[int(characters.length)]).join('')
+    const wide = 2 + int(5) / 4
+    const widths = [0x094, ...[...text].map((c) => CODE_39[c]), 0x094].flatMap((bits) => [1, ...Array.from({ length: 9 }, (_, i) => ((bits >> (8 - i)) & 1 ? wide : 1))])
+    return { text, widths: widths.slice(1) }
   },
 }
 

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { availableParallelism } from 'node:os'
 import { describe, test } from 'node:test'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
-import { createDetector } from '../dist/index.js'
+import { createDetector, DEFAULT_FORMATS } from '../dist/index.js'
 import { render } from '../demo/symbol.ts'
 import { defocus, fixtures, phonePhoto } from './render.mjs'
 
@@ -26,6 +26,10 @@ function beyondReach(f, name) {
   return f.format === 'qr_code' && name === 'tilted 10%, turned 20' && version >= 13
 }
 
+/** A format that is only read on request must be read wherever a Code 128 of the same length is. */
+const measure = (f) => (DEFAULT_FORMATS.includes(f.format) ? f : { ...f, format: 'code_128' })
+const asked = (f) => ({ formats: [...DEFAULT_FORMATS, f.format] })
+
 if (isMainThread) {
   const jobs = Object.entries(conditions).flatMap(([name, { scale = 4 }]) => {
     const parts = Math.ceil((scale * scale) / 25)
@@ -46,20 +50,20 @@ if (isMainThread) {
   })
   describe('1D codes as a phone sees them', async () => {
     const detector = await createDetector()
-    const linear = fixtures.filter((f) => /^(ean|upc|code_128)/.test(f.format) && f.text.length < 25)
+    const linear = fixtures.filter((f) => /^(ean|upc|code)/.test(f.format) && f.text.length < 25)
     const paper = { dark: 60, light: 190 }
     test('a photo of a screen', async () => {
       const codes = await detector.detect(phonePhoto, { formats: ['ean_13', 'ean_8', 'upc_a', 'code_128'] })
       assert.deepEqual(codes.map((c) => c.text).sort(), ['036000291452', '4006381333931', '96385074', 'Hello, World!'])
     })
     const readAll = async (view) => {
-      for (const f of linear) assert.deepEqual((await detector.detect(view(f))).map((c) => c.text), [f.text], f.label)
+      for (const f of linear) assert.deepEqual((await detector.detect(view(f), asked(f))).map((c) => c.text), [f.text], f.label)
     }
     test('grain on wide bars', () => readAll((f) => render(f, { ...paper, scale: 14, noise: 25 })))
     test('out of focus', () => readAll((f) => defocus(render(f, { ...paper, scale: 8, angle: 2, noise: 4 }), 4)))
     test('too far out of focus is never misread', async () => {
       for (const f of linear) for (const radius of [5, 6]) {
-        const codes = await detector.detect(defocus(render(f, { ...paper, scale: 8, angle: 2, noise: 4 }), radius))
+        const codes = await detector.detect(defocus(render(f, { ...paper, scale: 8, angle: 2, noise: 4 }), radius), asked(f))
         assert.ok(codes.every((c) => c.text === f.text), `${f.label} as ${codes.map((c) => c.text)}`)
       }
     })
@@ -72,11 +76,11 @@ if (isMainThread) {
     report.total++
     const image = render(f, conditions[condition])
     const start = performance.now()
-    const codes = await detector.detect(image)
+    const codes = await detector.detect(image, asked(f))
     report.spent += performance.now() - start
     const name = `${f.format} ${f.label} ${f.text.slice(0, 20)}`
     if (codes.some((c) => c.format === f.format && c.text === f.text && c.gs1 === f.gs1)) report.read++
-    else if (!beyondReach(f, condition)) report.failures.push(name)
+    else if (!beyondReach(measure(f), condition)) report.failures.push(name)
     for (const c of codes) if (c.text !== f.text) report.wrong.push(`${name} as ${c.format} ${c.text}`)
   }
   parentPort.postMessage(report)

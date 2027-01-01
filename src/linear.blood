@@ -1,6 +1,6 @@
 namespace barcode
 
-/// A 1D read that is waiting for a second scanline to confirm it.
+/// A 1D read that is waiting for other scanlines to confirm it.
 priv struct Track {
     found: Found
     column: bool
@@ -9,6 +9,8 @@ priv struct Track {
     hi: i64
     last: i64
     reads: u64
+    /// How far across the bars the same label may be read again, in pixels of the frame.
+    gap: f64
 }
 
 /// What a decoder read, and the run after its last bar.
@@ -19,20 +21,44 @@ const HALVE_ABOVE: i64 = 640
 /// The best match must beat the next by `1 / MARGIN` of a module (Code 128: counting widths and edges), or
 /// blur may have turned one digit into another that passes the checksum too.
 const MARGIN: i64 = 7
+/// Formats that may lack a checksum and so need the extra proof of ADR-0003.
+const UNCHECKED: u32 = CODE_39
+/// How many lines must agree on a text with a checksum, and on one without.
+const LINES: u64 = 2
+const LINES_UNCHECKED: u64 = 3
 
 /// Scans the picture, then ever smaller copies of it: halving averages away grain, which would
 /// break up wide bars, and narrow bars need every pixel.
 pub fn find_linear(luma: Luma, formats: u32, mut out: Vec<Found>) {
-    scan_lines(luma, formats, 1.0, mut out)
-    if !halves(luma) { return }
-    let scale: f64 = 2.0
-    let small = luma.halved()
-    scan_lines(small, formats, scale, mut out)
-    while halves(small) {
-        small = small.halved()
-        scale *= 2.0
-        scan_lines(small, formats, scale, mut out)
+    let tracks: Vec<Track> = []
+    scan_lines(luma, formats, 1.0, mut tracks)
+    if halves(luma) {
+        let scale: f64 = 2.0
+        let small = luma.halved()
+        scan_lines(small, formats, scale, mut tracks)
+        while halves(small) {
+            small = small.halved()
+            scale *= 2.0
+            scan_lines(small, formats, scale, mut tracks)
+        }
     }
+    for i in 0..tracks.len() {
+        if proven(tracks, i) && !known(out, tracks[i]) { out.push(tracks[i].found.clone()) }
+    }
+}
+
+/// Whether enough lines agree and, without a checksum, no line through the same place reads another text.
+priv fn proven(tracks: Vec<Track>, i: u64) -> bool {
+    let found = tracks[i].found
+    if UNCHECKED >> found.format & 1 == 0 { return tracks[i].reads >= LINES }
+    if tracks[i].reads < LINES_UNCHECKED { return false }
+    // `gap` is an eighth of the lines and every 96th is read, so this reaches the next line, past rows that
+    // blend two texts.
+    let next = tracks[i].gap / 12.0 + 3.0
+    for k in 0..tracks.len() {
+        if near(tracks[k].found, found, tracks[i].column, next) && !same_bytes(tracks[k].found.data, found.data) { return false }
+    }
+    true
 }
 
 /// A single row or column of pixels has no half.
@@ -40,8 +66,8 @@ priv fn halves(luma: Luma) -> bool {
     std.num.max(luma.w, luma.h) > HALVE_ABOVE && std.num.min(luma.w, luma.h) > 1
 }
 
-/// Adds what at least two lines of the picture agree on. `scale` is how much smaller it is than the frame.
-priv fn scan_lines(luma: Luma, formats: u32, scale: f64, mut out: Vec<Found>) {
+/// Adds what the lines of the picture read, in pixels of the frame. `scale` is how much smaller the picture is.
+priv fn scan_lines(luma: Luma, formats: u32, scale: f64, mut out: Vec<Track>) {
     let tracks: Vec<Track> = []
     let runs = Runs { width: [], at: [] }
     let back = Runs { width: [], at: [] }
@@ -65,33 +91,36 @@ priv fn scan_lines(luma: Luma, formats: u32, scale: f64, mut out: Vec<Found>) {
         }
     }
     for t in move tracks {
-        if t.reads < 2 { continue }
-        let gap = if t.column { luma.w } else { luma.h }.to_f64() / 8.0 * scale
-        let found = t.found
-        for k in 0..4u64 { found.corners[k] = Point { x: found.corners[k].x * scale, y: found.corners[k].y * scale } }
-        if !known(out, found, t.column, gap) { out.push(found) }
+        t.gap = if t.column { luma.w } else { luma.h }.to_f64() / 8.0 * scale
+        for k in 0..4u64 { t.found.corners[k] = Point { x: t.found.corners[k].x * scale, y: t.found.corners[k].y * scale } }
+        out.push(t)
     }
 }
 
 /// Whether the same text was already found in the same place. Two sizes of the picture may read
 /// different lines of one label, so across the bars it may be up to `gap` away.
-priv fn known(out: Vec<Found>, found: Found, column: bool, gap: f64) -> bool {
-    let dx: f64 = if column { gap } else { 0.0 }
-    let dy: f64 = if column { 0.0 } else { gap }
-    let c = found.corners
+priv fn known(out: Vec<Found>, t: Track) -> bool {
     for i in 0..out.len() {
-        let o = out[i].corners
-        let apart = c[0].x >= o[2].x + dx || c[2].x + dx <= o[0].x || c[0].y >= o[2].y + dy || c[2].y + dy <= o[0].y
-        if !apart && out[i].format == found.format && same_bytes(out[i].data, found.data) { return true }
+        if out[i].format == t.found.format && near(out[i], t.found, t.column, t.gap) && same_bytes(out[i].data, t.found.data) { return true }
     }
     false
+}
+
+/// Whether two reads overlap when one is moved up to `gap` across the bars.
+priv fn near(a: Found, b: Found, column: bool, gap: f64) -> bool {
+    let dx: f64 = if column { gap } else { 0.0 }
+    let dy: f64 = if column { 0.0 } else { gap }
+    let c = b.corners
+    let o = a.corners
+    c[0].x < o[2].x + dx && c[2].x + dx > o[0].x && c[0].y < o[2].y + dy && c[2].y + dy > o[0].y
 }
 
 /// The code whose first bar is run `i`. A new 1D format adds its decoder here.
 priv fn read_at(w: [i64], i: u64, formats: u32) -> Option<Read> {
     if formats & (EAN_13 | UPC_A) != 0 { if read_ean13(w, i, formats) is .Some(hit) { return .Some(hit) } }
     if formats & EAN_8 != 0 { if read_ean8(w, i) is .Some(hit) { return .Some(hit) } }
-    if formats & CODE_128 != 0 { return read_code128(w, i) }
+    if formats & CODE_128 != 0 { if read_code128(w, i) is .Some(hit) { return .Some(hit) } }
+    if formats & CODE_39 != 0 { return read_code39(w, i) }
     .None
 }
 
@@ -142,10 +171,10 @@ priv fn track(mut tracks: Vec<Track>, move r: Read, lo: i64, hi: i64, line: i64,
         [Point { x: a, y: top }, Point { x: z, y: top }, Point { x: z, y: bottom }, Point { x: a, y: bottom }]
     }
     let found = Found { format: r.format, flags: r.flags, eci: NO_ECI, data: r.data, corners }
-    tracks.push(Track { found, column, flipped, lo, hi, last: line, reads: 1 })
+    tracks.push(Track { found, column, flipped, lo, hi, last: line, reads: 1, gap: 0.0 })
 }
 
-/// A quiet zone may be cut off by the image edge, but not by other ink.
+/// For formats with a checksum: a quiet zone may be cut off by the image edge, but not by other ink.
 priv fn quiet(w: [i64], i: u64, needed: i64) -> bool {
     w[i] >= needed || i == 0 || i + 1 == w.len()
 }
