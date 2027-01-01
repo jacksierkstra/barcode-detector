@@ -32,6 +32,10 @@ const cases = [
 for (let v = 1; v <= 40; v++) for (const ec of [1, 2, 3, 4]) cases.push(['qr_code', 'QRCODE', `v${v} ec${ec} ${ascii(v)}`.slice(0, v < 3 ? 7 : 99), `--vers=${v}`, `--secure=${ec}`])
 for (let v = 1; v <= 30; v++) cases.push(['data_matrix', 'DATAMATRIX', v < 25 ? digits(v < 3 ? 5 : v * 4) : digits(6), `--vers=${v}`])
 cases.push(['qr_code', 'QRCODE', digits(7000), '--vers=40', '--secure=1'])
+// For the benchmark: within a series only the size on the screen may differ, so each has symbols with the same number of modules.
+for (const upc of ['614141000036', '042100005264']) cases.push(['upc_a', 'UPCA', upc])
+for (const step of [1, 2, 3, 4]) cases.push(['qr_code', 'QRCODE', `benchmark step ${step}`, '--vers=10', '--secure=2'])
+for (const step of [1, 2, 3, 4, 5]) cases.push(['data_matrix', 'DATAMATRIX', `benchmark step ${step}`, '--vers=6'])
 
 /** Bearer bars: a frame four modules thick, twelve from the symbol. The dump leaves them out. */
 const framed = (row) => ['F'.repeat(row.length + 8), ...Array(10).fill(`F000${row}000F`), 'F'.repeat(row.length + 8)].flatMap((line) => Array(4).fill(line))

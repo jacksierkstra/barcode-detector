@@ -4,13 +4,10 @@ import { cameraMessage, openCamera } from './camera.ts'
 import { costOf } from './cost.ts'
 import { loadData } from './data.ts'
 import { byId, copyButton, element } from './dom.ts'
-import type { Feed } from './feed.ts'
-import { bodyOf, COLUMNS, issueUrl, precisionOf, rowsOf, titleOf, type Setup } from './issue.ts'
-import { Recorder, type Progress, type Run } from './score.ts'
-
-/** Camera pixels per pixel of the film. Within these, everyone scans at about the same size. */
-const MIN_SIZE = 0.85
-const MAX_SIZE = 1.1
+import type { Feed, Size } from './feed.ts'
+import { MIN_SIZE, STAGE } from './film.ts'
+import { bodyOf, COLUMNS, issueUrl, precisionOf, rowsOf, smallestLines, titleOf, type Setup } from './issue.ts'
+import { adviceFor, Recorder, type Progress, type Run } from './score.ts'
 
 const { benchmark } = await loadData()
 const view = byId('view', HTMLElement)
@@ -18,6 +15,7 @@ const status = byId('status', HTMLElement)
 const start = byId('start', HTMLButtonElement)
 const progress = byId('progress', HTMLProgressElement)
 const results = byId('results-panel', HTMLElement)
+const smallest = byId('smallest', HTMLElement)
 const table = byId('times', HTMLTableElement)
 const text = byId('issue-text', HTMLElement)
 const precision = byId('precision', HTMLElement)
@@ -40,13 +38,21 @@ function cameraOf(feed: Feed): Setup['camera'] {
   return { ...feed.size(), frameRate }
 }
 
-function messageFor(now: Exclude<Progress, { phase: 'done' | 'failed' }>): string {
-  if (now.phase === 'looking') return 'Point the camera at the barcode on the computer.'
+/** What to do when the film does not fit in the camera's picture at the smallest size that counts. */
+function messageForNarrow({ width, height }: Size): string | undefined {
+  const needed = Math.ceil(STAGE.width * MIN_SIZE)
+  if (width >= needed) return undefined
+  if (height >= needed) return `Turn the phone on its side: upright, its camera is only ${width} pixels wide and the film needs ${needed}.`
+  return `This camera gives only ${width}×${height} pixels, too few for the benchmark.`
+}
+
+function messageFor(now: Exclude<Progress, { phase: 'done' | 'failed' }>, camera: Size): string {
   if (now.phase === 'other-set') return 'The computer shows another version of the benchmark. Reload both pages.'
   if (now.phase === 'running') return 'Hold still until the bar is full.'
-  if (now.size < MIN_SIZE) return 'Move closer.'
-  if (now.size > MAX_SIZE) return 'Move back a little.'
-  return 'Good distance. Hold still and press Start on the computer.'
+  const narrow = messageForNarrow(camera)
+  if (narrow) return narrow
+  if (now.phase === 'looking') return 'Point the camera at the barcode on the computer.'
+  return adviceFor(now.size) ?? 'Good distance. Hold still and press Start on the computer.'
 }
 
 function rowOf(tag: 'th' | 'td', cells: string[]): HTMLElement {
@@ -59,6 +65,7 @@ async function report(run: Run, { camera, cost }: Pick<Setup, 'camera' | 'cost'>
   const { version, commit } = benchmark
   const title = titleOf(run)
   const body = bodyOf(run, { version, commit, camera, cost, model: await modelOf(), browser: navigator.userAgent })
+  smallest.replaceChildren(...smallestLines(run).map((textContent) => element('li', { textContent })))
   table.replaceChildren(rowOf('th', COLUMNS), ...rowsOf(run).map((cells) => rowOf('td', cells)))
   precision.textContent = `${precisionOf(run)} ms`
   text.textContent = body
@@ -104,7 +111,7 @@ function follow(feed: Feed, detector: FrameDetector, awake?: WakeLockSentinel): 
     } else if (state.phase === 'failed') {
       end?.(`${state.reason} This run does not count.`)
     } else {
-      status.textContent = messageFor(state)
+      status.textContent = messageFor(state, feed.size())
       progress.hidden = state.phase !== 'running'
       if (state.phase === 'running') progress.value = state.part
     }
@@ -126,9 +133,12 @@ start.addEventListener('click', async () => {
     const detector = await createDetector({ worker: true })
     // A phone that dims its screen also stops the camera. Not every browser can prevent it.
     const awake = await navigator.wakeLock?.request('screen').catch(() => undefined)
-    const { width, height } = feed.size()
-    view.style.setProperty('--ratio', String(width / height))
-    view.replaceChildren(feed.element)
+    const { element: video, size } = feed
+    const fit = () => view.style.setProperty('--ratio', String(size().width / size().height))
+    fit()
+    // Turning the phone also turns the picture.
+    video.addEventListener('resize', fit)
+    view.replaceChildren(video)
     view.scrollIntoView()
     follow(feed, detector, awake)
   } catch (error) {

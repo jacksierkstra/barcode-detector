@@ -45,7 +45,7 @@ function stop(message: string): void {
   request = 0
   draw('over')
   phonePage.style.visibility = ''
-  start.disabled = false
+  start.textContent = 'Start'
   status.textContent = message
 }
 
@@ -66,12 +66,12 @@ function play(): void {
   }
   // The phone may have this code in view too, and reading it would take time.
   phonePage.style.visibility = 'hidden'
-  start.disabled = true
+  start.textContent = 'Stop'
   status.textContent = 'Keep the phone still and this window in view.'
   request = requestAnimationFrame(tick)
 }
 
-start.addEventListener('click', play)
+start.addEventListener('click', () => (request ? stop('Stopped.') : play()))
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && request) stop('This window was hidden during the film, so that run does not count. Start again.')
 })

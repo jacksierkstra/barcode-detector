@@ -3,7 +3,7 @@ id: BD-019
 title: Make benchmark results independent of distance
 area: demo
 priority: P2
-status: todo
+status: in_progress
 depends_on: [BD-018]
 required_context: [docs/backlog/archive/BD-018-benchmark-page.md]
 optional_context: []
@@ -72,3 +72,13 @@ BD-018. The last acceptance criterion needs the owner's phone and a deployed pag
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+Built 2027-01-02, and still open: the last acceptance criterion needs two runs on a phone with the deployed page.
+
+- Set 03 has 21 cards and takes 117 seconds. Within a series only the size differs: UPC-A at 1.7 to 2.8 stage pixels per module,
+  QR version 10 at 2 to 3, and Data Matrix 20×20 at 2.1 to 4.4, all upright.
+- A size counts as read when at least half of the frames with it in view were read.
+- From the shortest distance the smallest steps are 1.9 (1D) and 2.2 (QR) camera pixels. A phone that reads those has reached
+  the end of the series, and the results say so.
+- The computer's Start button is a Stop button during the film, so a run at the wrong distance can start again at once.
+- A camera picture narrower than 816 pixels does not hold the film at the minimum size. The phone then asks to be turned.

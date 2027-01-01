@@ -20,7 +20,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | BD-014 | Read Codabar | done | P2 |
 | BD-015 | Read Code 93 | done | P2 |
 | BD-016 | Read Code 11 | done | P3 |
-| BD-017 | Read the Code 128 in the phone recording | todo | P3 |
+| BD-017 | Read the Code 128 in the phone recording | dropped | P3 |
 | BD-018 | Add a benchmark page for phones | done | P2 |
-| BD-019 | Make benchmark results independent of distance | todo | P2 |
+| BD-019 | Make benchmark results independent of distance | in_progress | P2 |
 | BD-020 | Examine more video frames per second on phones | todo | P2 |

@@ -6,7 +6,7 @@ import { createDetector } from '../dist/index.js'
 import { clockSymbol, offsetOf, readClock } from '../demo/clock.ts'
 import { CARDS, CLOCK_SCALE, CLOSING, momentAt, OVER, ROUNDS, SET, SHOWINGS, STAGE } from '../demo/film.ts'
 import { bodyOf, issueUrl, rowsOf, titleOf } from '../demo/issue.ts'
-import { Recorder } from '../demo/score.ts'
+import { pixelsOf, Recorder, smallestOf } from '../demo/score.ts'
 import { render } from '../demo/symbol.ts'
 import { fixtures } from './render.mjs'
 
@@ -28,7 +28,7 @@ test('every card reads from the stage itself', async () => {
 test('the set is frozen: a change needs a new SET, and then a new hash here', () => {
   const pictures = CARDS.map((card) => createHash('sha256').update(render(symbolOf(card), { ...card.drawing, ...STAGE }).data).digest('hex'))
   const hash = createHash('sha256').update(JSON.stringify([CARDS, pictures, SHOWINGS, CLOSING, OVER])).digest('hex')
-  assert.deepEqual([SET, hash.slice(0, 16)], ['02', '80ee38f0645692ed'])
+  assert.deepEqual([SET, hash.slice(0, 16)], ['03', '18736a1d1ece40cf'])
 })
 
 test('the film shows every card once per round, with blanks in between', () => {
@@ -60,22 +60,23 @@ test('the offset is the smallest difference that is no mistake', () => {
 
 /**
  * Plays the film to a recorder at 25 frames per second. The phone's clock is 50 s ahead, and it needs `latency(card)` ms
- * more than for a clock code; undefined is never. `bend` changes the codes of a frame.
+ * more than for a clock code; undefined is never. `sizeAt(time)` is how large it sees the clock, and `bend`
+ * changes the codes of a frame.
  */
-function play({ latency = () => 0, drift = 0, until = OVER, bend = (codes) => codes } = {}) {
+function play({ latency = () => 0, drift = 0, until = OVER, sizeAt = () => 1, bend = (codes) => codes } = {}) {
   const recorder = new Recorder()
   let state
   for (let time = 0; time < until; time += 40) {
     const moment = momentAt(time)
     let barcodes = []
-    if (moment.clock !== undefined) barcodes = [clockCode(moment.clock)]
+    if (moment.clock !== undefined) barcodes = [clockCode(moment.clock, sizeAt(time))]
     if (moment.card !== undefined) {
       const { from } = SHOWINGS.findLast((showing) => showing.from <= time)
       if (time - from >= (latency(moment.card) ?? Infinity)) barcodes = [CARDS[moment.card]]
     }
     const start = 50_000 + time + (drift * time) / OVER
     state = recorder.add({ start, end: start + 8, barcodes: bend(barcodes, time) })
-    if (state.phase === 'done' || state.phase === 'failed') return state
+    if (state.phase === 'done' || state.phase === 'failed') return { ...state, time }
   }
   return state
 }
@@ -101,6 +102,36 @@ test('a run does not count without a good clock', () => {
   assert.match(play({ bend: (codes, time) => (time > 20_000 ? [clockCode()] : codes) }).reason, /interrupted/)
 })
 
+test('a run at the wrong distance does not count, and says so in time', () => {
+  const far = play({ sizeAt: () => 0.8 })
+  assert.match(far.reason, /At the start .* too far away\. Move closer\./)
+  assert.ok(far.time < SHOWINGS[0].from, `after ${far.time} ms`)
+  assert.deepEqual(play({ sizeAt: () => 0.8, until: 1000 }), { phase: 'misplaced', size: 0.8 })
+  const close = play({ sizeAt: (time) => (time < CLOSING ? 1 : 1.2) })
+  assert.match(close.reason, /At the end .* too close\. Move back/)
+  // Whoever moves while the opening clock runs is in time.
+  assert.equal(play({ sizeAt: (time) => (time < 2000 ? 0.8 : 1) }).phase, 'done')
+})
+
+test('sizes are in camera pixels per module, and do not depend on the distance', () => {
+  const [near, far] = [1.08, 0.87].map((size) => play({
+    sizeAt: () => size,
+    // This phone reads everything from 2.3 pixels per module.
+    latency: (card) => (CARDS[card].drawing.scale * size >= 2.3 ? 0 : undefined),
+  }).run)
+  const first = CARDS.findIndex(({ series }) => series === '1D')
+  assert.equal(pixelsOf(CARDS[first], far).toFixed(3), (1.7 * 0.87).toFixed(3))
+  smallestOf(near).forEach(({ kind, read, missed }, i) => {
+    const other = smallestOf(far)[i]
+    for (const run of [{ read, missed }, other]) assert.ok(run.read >= 2.3 && !(run.missed >= 2.3), kind)
+    assert.ok(Math.max(read, other.read) / Math.min(read, other.read) < 1.23, `${kind}: ${read} and ${other.read}`)
+  })
+  const nothing = play({ latency: () => undefined }).run
+  assert.deepEqual(smallestOf(nothing)[0], { kind: '1D', read: undefined, missed: 2.8 })
+})
+
+test('the film takes two minutes at most', () => assert.ok(OVER <= 120_000, `${OVER} ms`))
+
 test('a film that starts again starts a new run', () => {
   const recorder = new Recorder()
   for (let time = 0; time < 3000; time += 40) recorder.add({ start: time, end: time + 8, barcodes: [clockCode(Math.floor(time / 100) * 100)] })
@@ -117,12 +148,12 @@ test('before the film, the phone hears about its distance and other sets', () =>
 
 test('the issue has the results and fits in an address', () => {
   const { run } = play({ latency: (card) => (card === 3 ? undefined : 100) })
-  assert.match(rowsOf(run)[3].join(), /^EAN-8, easy,0% of 8\d,0\/3,–$/)
+  assert.match(rowsOf(run)[3].join(), /^Code 128, easy,4\.0,0% of 8\d,0\/3,–$/)
   const body = bodyOf(run, { version: '1.2.3', commit: '0123456789', model: 'Phone', browser: 'x'.repeat(250), camera: { width: 1080, height: 1920, frameRate: 30 }, cost: { pixels: 40, decoding: 20 } })
   assert.match(body, /1080×1920, portrait at 30 fps/)
   const url = issueUrl(titleOf(run), body)
   assert.ok(url.length < 6000, `${url.length} characters`)
   const { searchParams } = new URL(url)
-  assert.match(searchParams.get('title'), /^Benchmark 02: 9\d% of frames read, 8 ms per frame$/)
+  assert.match(searchParams.get('title'), /^Benchmark 03: 1D 1\.7, QR Code 2\.0, Data Matrix 2\.1 pixels per module, 8 ms per frame$/)
   assert.equal(searchParams.get('body'), body)
 })

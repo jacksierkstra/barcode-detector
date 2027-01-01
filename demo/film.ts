@@ -3,9 +3,12 @@
 import type { BarcodeFormat } from '@jacksierkstra/barcode-detector'
 import { random, type Distortion } from './symbol.ts'
 
-export const SET = '02'
+export const SET = '03'
 /** In pixels. A phone at the right distance has about one camera pixel for each. */
 export const STAGE = { width: 960, height: 600 }
+/** Camera pixels per pixel of the stage. Outside these limits a run does not count. */
+export const MIN_SIZE = 0.85
+export const MAX_SIZE = 1.1
 /** Pixels per module of the clock code, and the width of its 95 modules. */
 export const CLOCK_SCALE = 6
 export const CLOCK_WIDTH = 95 * CLOCK_SCALE
@@ -18,34 +21,41 @@ const VISIBLE = 1200
 const MIN_GAP = 400
 const MAX_GAP = 600
 
+/** Kinds of code that are read in different ways, so each has its own smallest size. */
+export const KINDS = ['1D', 'QR Code', 'Data Matrix'] as const
+export type Kind = (typeof KINDS)[number]
+
 export interface Card {
   format: BarcodeFormat
   text: string
-  /** What makes it hard; easy cards have none. */
+  /** What makes it hard; easy cards and those of a series have none. */
   hard?: string
-  drawing: Distortion
+  /** The series of sizes that it is a step of. */
+  series?: Kind
+  drawing: Distortion & { scale: number }
 }
 
-/** Three steps per format. On a sharp picture all of them read; the last ones are the first to go when it is less sharp. */
+/** Steps that differ in size only, so their symbols have the same number of modules. */
+function seriesOf(series: Kind, format: BarcodeFormat, steps: [scale: number, text: string][]): Card[] {
+  return steps.map(([scale, text]) => ({ format, text, series, drawing: { scale } }))
+}
+
+/**
+ * An easy card per format, a faint and a turned one, and a series of sizes per kind. Even from the largest distance that
+ * counts, the last step of a series has as many camera pixels per module as a Galaxy S25 needed in sets 01 and 02.
+ */
 export const CARDS: readonly Card[] = [
   { format: 'ean_13', text: '4006381333931', drawing: { scale: 6 } },
-  { format: 'ean_13', text: '8712345678906', hard: 'faint', drawing: { scale: 3, dark: 200 } },
-  { format: 'ean_13', text: '9780201379624', hard: 'tiny', drawing: { scale: 1.7 } },
   { format: 'ean_8', text: '96385074', drawing: { scale: 6 } },
-  { format: 'ean_8', text: '73513537', hard: 'turned 25°', drawing: { scale: 3, angle: 25 } },
-  { format: 'ean_8', text: '00012348', hard: 'tiny', drawing: { scale: 1.7 } },
   { format: 'upc_a', text: '036000291452', drawing: { scale: 6 } },
-  { format: 'upc_a', text: '012345678905', hard: 'small', drawing: { scale: 2 } },
-  { format: 'upc_a', text: '725272730706', hard: 'tiny', drawing: { scale: 1.7 } },
   { format: 'code_128', text: 'Hello, World!', drawing: { scale: 4 } },
-  { format: 'code_128', text: '010950110153000310ABC123\x1d17251231', hard: 'long, small', drawing: { scale: 2 } },
-  { format: 'code_128', text: '1234567890', hard: 'tiny', drawing: { scale: 1.7 } },
   { format: 'qr_code', text: 'https://jacksierkstra.github.io/barcode-detector/', drawing: { scale: 12 } },
-  { format: 'qr_code', text: 'v10 ec2 !(/6=DKRY`', hard: 'dense, small', drawing: { scale: 3 } },
-  { format: 'qr_code', text: 'v10 ec3 !(/6=DKRY`', hard: 'dense, tiny', drawing: { scale: 2.5 } },
   { format: 'data_matrix', text: 'Hello', drawing: { scale: 20 } },
-  { format: 'data_matrix', text: '010950110153000310ABC123\x1d17251231', hard: 'small, turned 30°', drawing: { scale: 3, angle: 30 } },
-  { format: 'data_matrix', text: 'lower case text encodation', hard: 'tiny, turned 30°', drawing: { scale: 2.5, angle: 30 } },
+  { format: 'ean_13', text: '8712345678906', hard: 'faint', drawing: { scale: 3, dark: 200 } },
+  { format: 'ean_8', text: '73513537', hard: 'turned 25°', drawing: { scale: 3, angle: 25 } },
+  ...seriesOf('1D', 'upc_a', [[1.7, '012345678905'], [2, '725272730706'], [2.4, '614141000036'], [2.8, '042100005264']]),
+  ...seriesOf('QR Code', 'qr_code', [[2, 'benchmark step 1'], [2.3, 'benchmark step 2'], [2.6, 'benchmark step 3'], [3, 'benchmark step 4']]),
+  ...seriesOf('Data Matrix', 'data_matrix', [[2.1, 'benchmark step 1'], [2.5, 'benchmark step 2'], [3, 'benchmark step 3'], [3.6, 'benchmark step 4'], [4.4, 'benchmark step 5']]),
 ]
 
 /** One appearance of a card, from `from` until `to`. */

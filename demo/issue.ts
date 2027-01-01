@@ -1,7 +1,7 @@
 import type { Cost } from './cost.ts'
-import { CARDS, ROUNDS, SET } from './film.ts'
+import { CARDS, ROUNDS, SET, type Card } from './film.ts'
 import { FORMAT_NAMES } from './results.ts'
-import type { Run } from './score.ts'
+import { pixelsOf, smallestOf, type Run } from './score.ts'
 import { median } from './stats.ts'
 
 const NEW_ISSUE = 'https://github.com/jacksierkstra/barcode-detector/issues/new'
@@ -17,15 +17,25 @@ export interface Setup {
   cost: Cost
 }
 
-export const COLUMNS = ['Barcode', 'Frames read', 'Rounds read', 'Median time']
+export const COLUMNS = ['Barcode', 'Pixels per module', 'Frames read', 'Rounds read', 'Median time']
 
 const share = (read: number, frames: number) => (frames ? `${Math.round((100 * read) / frames)}%` : '–')
 
+const labelOf = ({ format, hard, series, drawing }: Card) => `${FORMAT_NAMES[format]}, ${hard ?? (series ? `size ${drawing.scale}` : 'easy')}`
+
 /** The results as text, a row per card under `COLUMNS`. */
-export function rowsOf({ readings }: Run): string[][] {
-  return CARDS.map(({ format, hard }, i) => {
-    const { times, frames, read } = readings[i]
-    return [`${FORMAT_NAMES[format]}, ${hard ?? 'easy'}`, `${share(read, frames)} of ${frames}`, `${times.length}/${ROUNDS}`, times.length ? `${Math.round(median(times))} ms` : '–']
+export function rowsOf(run: Run): string[][] {
+  return CARDS.map((card, i) => {
+    const { times, frames, read } = run.readings[i]
+    return [labelOf(card), pixelsOf(card, run).toFixed(1), `${share(read, frames)} of ${frames}`, `${times.length}/${ROUNDS}`, times.length ? `${Math.round(median(times))} ms` : '–']
+  })
+}
+
+/** The smallest size that was read, a line per kind of code. */
+export function smallestLines(run: Run): string[] {
+  return smallestOf(run).map(({ kind, read, missed }) => {
+    if (read === undefined) return `${kind}: none, and the largest was ${missed?.toFixed(1)}`
+    return `${kind}: ${read.toFixed(1)}, ${missed === undefined ? 'the smallest in the film' : `but not ${missed.toFixed(1)}`}`
   })
 }
 
@@ -34,9 +44,9 @@ export function precisionOf({ fps }: Run): number {
   return Math.round(1000 / fps)
 }
 
-export function titleOf({ readings, duration }: Run): string {
-  const total = (key: 'frames' | 'read') => readings.reduce((sum, reading) => sum + reading[key], 0)
-  return `Benchmark ${SET}: ${share(total('read'), total('frames'))} of frames read, ${Math.round(duration)} ms per frame`
+export function titleOf(run: Run): string {
+  const sizes = smallestOf(run).map(({ kind, read }) => `${kind} ${read?.toFixed(1) ?? 'none'}`)
+  return `Benchmark ${SET}: ${sizes.join(', ')} pixels per module, ${Math.round(run.duration)} ms per frame`
 }
 
 const line = (cells: string[]) => `| ${cells.join(' | ')} |`
@@ -47,6 +57,10 @@ export function bodyOf(run: Run, { version, commit, model, browser, camera, cost
   return [
     `Phone: ${model}`,
     'Screen and room light (optional): ',
+    '',
+    'Smallest size read, in camera pixels per module:',
+    '',
+    ...smallestLines(run).map((text) => `- ${text}`),
     '',
     line(COLUMNS),
     line(COLUMNS.map(() => '---')),

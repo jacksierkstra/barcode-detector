@@ -40,7 +40,11 @@ async function visit() {
   })
   await check('every card was read', () => {
     const rows = [...document.querySelectorAll('#times tr')].slice(1).map((row) => [...row.children].map((cell) => cell.textContent))
-    if (rows.length !== 18 || rows.some(([, , rounds]) => rounds !== '3/3')) throw new Error(JSON.stringify(rows))
+    if (rows.length !== 21 || rows.some(([, , , rounds]) => rounds !== '3/3')) throw new Error(JSON.stringify(rows))
+  })
+  await check('the smallest size of every kind was read', () => {
+    const lines = [...document.querySelectorAll('#smallest li')].map((line) => line.textContent)
+    if (lines.length !== 3 || lines.some((line) => !line.endsWith('the smallest in the film'))) throw new Error(JSON.stringify(lines))
   })
   await check('the issue is filled in', () => {
     const url = new URL($('#issue').href)

@@ -3,7 +3,7 @@ id: BD-017
 title: Read the Code 128 in the phone recording
 area: src
 priority: P3
-status: todo
+status: dropped
 depends_on: []
 required_context: [src/AGENTS.md]
 optional_context: [docs/backlog/archive/BD-009-read-1d-from-phone-pictures.md]
@@ -53,3 +53,6 @@ None.
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+Dropped 2027-01-01 by the owner, without an investigation. There was no photo or camera frame to start from, so whether the
+picture on the website still holds the code is not known. Nothing in `src/` changed.
