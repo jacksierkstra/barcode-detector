@@ -143,3 +143,26 @@ for (const spread of [-0.35, 0.35]) test(`ean_13 with bars ${spread} modules too
   }
   assert.deepEqual(wrong, [])
 })
+
+test('a blurred code that is low in a tall picture is looked at closely, and never misread', async (t) => {
+  const rand = random(79)
+  const int = (n) => Math.floor(rand() * n)
+  const height = 1920, codeHeight = 60, count = 200
+  const wrong = []
+  let read = 0
+  for (let i = 0; i < count; i++) {
+    const { text, widths } = encoders.ean_13(int)
+    const { data: rows, width } = draw(widths, { scale: 2 + (i % 2), blur: 0.5, rand })
+    const data = new Uint8Array(width * height).fill(190)
+    // Only a few of the lines that are examined anyway cross the code, wherever it is.
+    for (let y = 0, top = 100 + int(1700); y < codeHeight; y++) {
+      for (let x = 0; x < width; x++) data[(top + y) * width + x] = rows[(y % ROWS) * width + x]
+    }
+    const codes = await detector.detect({ data, width, height }, { formats: FORMATS })
+    if (codes.some((c) => c.text === text)) read++
+    for (const c of codes) if (c.text !== text) wrong.push(`${text} as ${c.format} ${c.text}`)
+  }
+  t.diagnostic(`${read}/${count} read`)
+  assert.ok(read > count * 0.55, `${read} read`)
+  assert.deepEqual(wrong, [])
+})

@@ -48,7 +48,7 @@ pub fn find_linear(luma: Luma, formats: u32, mut out: Vec<Found>) {
         }
     }
     for i in 0..tracks.len() {
-        if proven(tracks, i) && !known(out, tracks[i]) { out.push(tracks[i].found.clone()) }
+        if proven(tracks, i) && !covered(tracks, i) { out.push(tracks[i].found.clone()) }
     }
 }
 
@@ -87,14 +87,15 @@ priv fn scan_lines(luma: Luma, formats: u32, scale: f64, mut out: Vec<Track>) {
         let line = step / 2
         while line < lines {
             let before = tracks.len()
+            let almost = false
             luma.edges(mut runs, line, column)
             // Every symbol has more runs than this.
             if runs.width.len() >= 21 {
-                scan_runs(runs, formats, line, step, column, false, mut tracks)
+                almost = scan_runs(runs, formats, line, step, column, false, mut tracks)
                 Runs.reverse_of(mut back, runs)
-                scan_runs(back, formats, line, step, column, true, mut tracks)
+                if scan_runs(back, formats, line, step, column, true, mut tracks) { almost = true }
             }
-            line += if unsettled(tracks, line, column) { std.num.min(DENSE, step) } else if tracks.len() > before { near } else { step }
+            line += if unsettled(tracks, line, column) { std.num.min(DENSE, step) } else if almost || tracks.len() > before { near } else { step }
         }
     }
     for t in move tracks {
@@ -104,13 +105,24 @@ priv fn scan_lines(luma: Luma, formats: u32, scale: f64, mut out: Vec<Track>) {
     }
 }
 
-/// Whether the same text was already found in the same place. Two sizes of the picture may read
-/// different lines of one label, so across the bars it may be up to `gap` away.
-priv fn known(out: Vec<Found>, t: Track) -> bool {
-    for i in 0..out.len() {
-        if out[i].format == t.found.format && near(out[i], t.found, t.column, t.gap) && same_bytes(out[i].data, t.found.data) { return true }
+/// Whether another track has the same text in the same place, over more lines. Two sizes of the picture may read
+/// different lines of one label, so across the bars it may be up to `gap` away. The longest goes first, because grain
+/// may leave only pieces of a label in the whole picture, too far apart to belong together.
+priv fn covered(tracks: Vec<Track>, i: u64) -> bool {
+    let t = tracks[i]
+    for k in 0..tracks.len() {
+        let other = tracks[k]
+        if k == i || other.found.format != t.found.format || !near(other.found, t.found, t.column, t.gap) { continue }
+        let longer = other.depth() > t.depth() || (other.depth() == t.depth() && k < i)
+        if longer && same_bytes(other.found.data, t.found.data) && proven(tracks, k) { return true }
     }
     false
+}
+
+/// How far the lines of a track reach across the bars, in pixels of the frame.
+priv fn Track.depth(t: Track) -> f64 {
+    let c = t.found.corners
+    if t.column { c[1].x - c[0].x } else { c[2].y - c[1].y }
 }
 
 /// Whether two reads overlap when one is moved up to `gap` across the bars.
@@ -140,7 +152,10 @@ priv fn read_requested(w: [i64], i: u64, formats: u32) -> Option<Read> {
     .None
 }
 
-priv fn scan_runs(r: Runs, formats: u32, line: i64, step: i64, column: bool, flipped: bool, mut tracks: Vec<Track>) {
+/// Tracks every code on a line. Returns whether something else on it looks like a code, so that lines close by may
+/// read it.
+priv fn scan_runs(r: Runs, formats: u32, line: i64, step: i64, column: bool, flipped: bool, mut tracks: Vec<Track>) -> bool {
+    let almost = false
     let n = r.width.len()
     let total = r.at[n - 1] + r.width[n - 1]
     let i: u64 = 1
@@ -153,9 +168,11 @@ priv fn scan_runs(r: Runs, formats: u32, line: i64, step: i64, column: bool, fli
             else { track(mut tracks, move hit, a, z, line, step, column, false) }
             i = end + 1
         } else {
+            almost = almost || like_ean(r.width, i, formats)
             i += 2
         }
     }
+    almost
 }
 
 priv fn track(mut tracks: Vec<Track>, move r: Read, lo: i64, hi: i64, line: i64, step: i64, column: bool, flipped: bool) {

@@ -3,7 +3,7 @@ id: BD-023
 title: Look closer where a 1D code was almost read
 area: src
 priority: P1
-status: todo
+status: done
 depends_on: [BD-021]
 required_context: [src/AGENTS.md, docs/adr/0003-formats-without-a-checksum.md]
 optional_context: [docs/backlog/archive/BD-021-read-ean-with-thin-bars.md]
@@ -61,3 +61,19 @@ barcodes is blanked. `node .scratch/ean/frames.mjs` counts the codes.
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+Delivered 2027-01-02. When a line has the guards and quiet zones of an EAN or UPC but no readable digits (`like_ean` in
+`src/ean.blood`), `scan_lines` takes the next line closer by, as it already did after a first read.
+
+- In the 10 frames, 24 codes are read instead of 19, none wrong. With every row examined it is 27.
+- 200 blurred codes in pictures of 1920 rows: 149 read instead of 103. `test/misread.test.mjs` has this case.
+- On 15,000 harder ones, 7,874 were read instead of 6,703, with 2 misreads instead of none, both of thin bars. That is no more per
+  code read than in low pictures, where every row was always examined: 17 in 49,253.
+- Tried against those and left out, because neither changed the misreads: refusing a code when the plain and the corrected
+  bars disagree, and a stricter margin for the plain reading when the middle guard is uneven.
+- Cost for `DEFAULT_FORMATS` at 720p: 8% for a picture with an EAN-13, up to 3% for others. The module grew from 78,112 to 78,424
+  bytes (gzip 36,837 to 36,979).
+- Other lines also split grainy labels in other places, and `grain on wide bars` in `test/decode.test.mjs` then got one label twice.
+  `covered` in `src/linear.blood` now keeps the longest reading of a label from both sizes of the picture, instead of the first. Of
+  396 grainy pictures, 3 give a label twice; before this brief it was 31.
+- Only EAN and UPC get this. Code 128 and the formats on request still need a first read.

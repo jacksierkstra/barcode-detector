@@ -99,6 +99,12 @@ priv fn Symbol.even_out(mut s: Symbol, middle: u64) {
     s.margin = EVENED_MARGIN
 }
 
+/// Whether the guards and quiet zones of an EAN or UPC symbol are there, whatever its digits.
+priv fn like_ean(w: [i64], i: u64, formats: u32) -> bool {
+    if formats & (EAN_13 | UPC_A) != 0 && ean_symbol(w, i, EAN_RUNS, 95, 27) is .Some(_) { return true }
+    formats & EAN_8 != 0 && ean_symbol(w, i, EAN8_RUNS, 67, 19) is .Some(_)
+}
+
 priv fn read_ean13(w: [i64], i: u64, formats: u32) -> Option<Read> {
     let .Some(symbol) = ean_symbol(w, i, EAN_RUNS, 95, 27) else { return .None }
     let data = ean13_digits(symbol)
