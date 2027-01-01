@@ -8,6 +8,7 @@ const ID_CODE_128: u8 = 3
 const ID_QR: u8 = 4
 const ID_DATA_MATRIX: u8 = 5
 const ID_CODE_39: u8 = 6
+const ID_ITF: u8 = 7
 const EAN_13: u32 = 1
 const EAN_8: u32 = 2
 const UPC_A: u32 = 4
@@ -15,6 +16,7 @@ const CODE_128: u32 = 8
 const QR: u32 = 16
 const DATA_MATRIX: u32 = 32
 const CODE_39: u32 = 64
+const ITF: u32 = 128
 
 const FLAG_GS1: u8 = 1
 const FLAG_KANJI: u8 = 2
@@ -29,7 +31,7 @@ pub struct Found { format: u8, flags: u8, eci: u32, data: Vec<u8>, corners: [Poi
 
 pub fn detect(luma: Luma, formats: u32) -> Vec<Found> {
     let out: Vec<Found> = []
-    if formats & (EAN_13 | EAN_8 | UPC_A | CODE_128 | CODE_39) != 0 { find_linear(luma, formats, mut out) }
+    if formats & (EAN_13 | EAN_8 | UPC_A | CODE_128 | CODE_39 | ITF) != 0 { find_linear(luma, formats, mut out) }
     if formats & (QR | DATA_MATRIX) == 0 { return out }
     let b = binarize(luma.px, luma.w.to_u64(), luma.h.to_u64())
     if formats & QR != 0 { find_qr(b, mut out) }

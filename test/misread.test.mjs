@@ -17,6 +17,9 @@ const CODE_39 = {
   X: 0x091, Y: 0x190, Z: 0x0d0, '-': 0x085, '.': 0x184, ' ': 0x0c4, $: 0x0a8, '/': 0x0a2, '+': 0x08a, '%': 0x02a,
 }
 
+/** Widths of the five bars or spaces of a digit: 2 is wide. */
+const ITF = ['11221', '21112', '12112', '22111', '11212', '21211', '12211', '11122', '21121', '12121']
+
 /** Every 1D format at once: one may be misread as another. */
 const FORMATS = Object.values(BarcodeFormat).filter((format) => !['qr_code', 'data_matrix'].includes(format))
 const PER_BLUR = 400
@@ -47,6 +50,12 @@ const encoders = {
     const wide = 2 + int(5) / 4
     const widths = [0x094, ...[...text].map((c) => CODE_39[c]), 0x094].flatMap((bits) => [1, ...Array.from({ length: 9 }, (_, i) => ((bits >> (8 - i)) & 1 ? wide : 1))])
     return { text, widths: widths.slice(1) }
+  },
+  itf(int) {
+    const text = Array.from({ length: 6 + 2 * int(6) }, () => int(10)).join('')
+    const wide = 2 + int(5) / 4
+    const pairs = text.match(/../g).flatMap(([a, b]) => [...ITF[a]].flatMap((bar, i) => [bar, ITF[b][i]]))
+    return { text, widths: [...'1111', ...pairs, ...'211'].map((w) => (w === '2' ? wide : 1)) }
   },
 }
 

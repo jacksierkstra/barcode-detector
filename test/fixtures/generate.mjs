@@ -14,6 +14,8 @@ const cases = [
   ['code_128', 'GS1_128', '[00]387123450000000012'], ['code_128', 'GS1_128', '[01]09501101530003[10]ABC123[17]251231'],
   ['code_39', 'CODE39', '123456789'], ['code_39', 'CODE39', 'A-1'], ['code_39', 'CODE39', '0ABCDEFGHIJKLMN'], ['code_39', 'CODE39', 'OPQRSTUVWXYZ $%'],
   ['code_39', 'CODE39', '+/.-P'],
+  ['itf', 'C25INTER', '1234567895'], ['itf', 'C25INTER', '001122'], ['itf', 'C25INTER', '5656565656'], ['itf', 'C25INTER', '34567890123456789012'],
+  ['itf', 'ITF14', '09501101530003'], ['itf', 'ITF14', '15400141288763', '--box'],
   ['qr_code', 'QRCODE', '12345678'], ['qr_code', 'QRCODE', 'HELLO WORLD $%*+-./:'], ['qr_code', 'QRCODE', 'https://example.com/?q=barcode'],
   ['qr_code', 'QRCODE', 'https://jacksierkstra.github.io/barcode-detector/'],
   ['qr_code', 'QRCODE', 'Größe é'], ['qr_code', 'QRCODE', '日本語テキスト'], ['qr_code', 'QRCODE', 'Ünï – €uro 😀', '--eci=26'],
@@ -27,14 +29,19 @@ for (let v = 1; v <= 40; v++) for (const ec of [1, 2, 3, 4]) cases.push(['qr_cod
 for (let v = 1; v <= 30; v++) cases.push(['data_matrix', 'DATAMATRIX', v < 25 ? digits(v < 3 ? 5 : v * 4) : digits(6), `--vers=${v}`])
 cases.push(['qr_code', 'QRCODE', digits(7000), '--vers=40', '--secure=1'])
 
+/** Bearer bars: a frame four modules thick, twelve from the symbol. The dump leaves them out. */
+const framed = (row) => ['F'.repeat(row.length + 8), ...Array(10).fill(`F000${row}000F`), 'F'.repeat(row.length + 8)].flatMap((line) => Array(4).fill(line))
+/** 1D symbols repeat (or extend) one row, so the first is enough. */
+const rowsOf = (format, rows, options) => (!/^(ean|upc|code|itf)/.test(format) ? rows : options.includes('--box') ? framed(rows[0]) : [rows[0]])
+
 const gs1Text = (text) => text.replace(/\[(\d+)\]/g, (_, ai, at) => (at && /\[10\][^[]*$/.test(text.slice(0, at)) ? '\x1d' : '') + ai)
 const fixtures = cases.map(([format, symbology, data, ...options]) => {
-  const args = [`--barcode=${symbology}`, ...options, '--dump', `--data=${format === 'ean_8' ? data.slice(0, 7) : data}`] // zint adds the check digit
+  const args = [`--barcode=${symbology}`, ...options, '--dump', `--data=${format === 'ean_8' || symbology === 'ITF14' ? data.slice(0, -1) : data}`] // zint adds the check digit
   const out = execFileSync('zint', args, { encoding: 'utf8' }).trim().split('\n')
-  // Hex digits, four modules each; 1D symbols repeat (or extend) one row, so the first is enough.
+  // Hex digits, four modules each.
   const rows = out.map((line) => line.replaceAll(' ', ''))
   const gs1 = symbology === 'GS1_128' || options.includes('--gs1')
-  return { format, text: gs1 ? gs1Text(data) : data, gs1, label: [symbology, ...options].join(' '), rows: /^(ean|upc|code)/.test(format) ? [rows[0]] : rows }
+  return { format, text: gs1 ? gs1Text(data) : data, gs1, label: [symbology, ...options].join(' '), rows: rowsOf(format, rows, options) }
 })
 writeFileSync(new URL('./fixtures.json', import.meta.url), '[\n' + fixtures.map((f) => JSON.stringify(f)).join(',\n') + '\n]\n')
 console.log(`${fixtures.length} fixtures`)

@@ -17,7 +17,7 @@ cpSync(at('dist'), at('site/lib'), { recursive: true, filter: (path) => !path.en
 
 const picks = [
   ['ean_13', '4006381333931'], ['ean_8', '96385074'], ['upc_a', '036000291452'],
-  ['code_128', 'Hello, World!'], ['code_128', '00387123450000000012'], ['code_39', '123456789'],
+  ['code_128', 'Hello, World!'], ['code_128', '00387123450000000012'], ['code_39', '123456789'], ['itf', '1234567895'],
   ['qr_code', 'https://jacksierkstra.github.io/barcode-detector/'],
   ['data_matrix', 'Hello'], ['data_matrix', '010950110153000310ABC123\x1d17251231'],
 ]

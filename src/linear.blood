@@ -11,6 +11,10 @@ priv struct Track {
     reads: u64
     /// How far across the bars the same label may be read again, in pixels of the frame.
     gap: f64
+    /// For Interleaved 2 of 5: the line where its unbroken reads began, and whether they ever went on for long
+    /// enough to rule out a part of a longer code.
+    since: i64
+    whole: bool
 }
 
 /// What a decoder read, and the run after its last bar.
@@ -22,10 +26,12 @@ const HALVE_ABOVE: i64 = 640
 /// blur may have turned one digit into another that passes the checksum too.
 const MARGIN: i64 = 7
 /// Formats that may lack a checksum and so need the extra proof of ADR-0003.
-const UNCHECKED: u32 = CODE_39
+const UNCHECKED: u32 = CODE_39 | ITF
 /// How many lines must agree on a text with a checksum, and on one without.
 const LINES: u64 = 2
 const LINES_UNCHECKED: u64 = 3
+/// How many pixels apart the lines are that prove an Interleaved 2 of 5.
+const DENSE: i64 = 3
 
 /// Scans the picture, then ever smaller copies of it: halving averages away grain, which would
 /// break up wide bars, and narrow bars need every pixel.
@@ -51,7 +57,7 @@ pub fn find_linear(luma: Luma, formats: u32, mut out: Vec<Found>) {
 priv fn proven(tracks: Vec<Track>, i: u64) -> bool {
     let found = tracks[i].found
     if UNCHECKED >> found.format & 1 == 0 { return tracks[i].reads >= LINES }
-    if tracks[i].reads < LINES_UNCHECKED { return false }
+    if tracks[i].reads < LINES_UNCHECKED || (found.format == ID_ITF && !tracks[i].whole) { return false }
     // `gap` is an eighth of the lines and every 96th is read, so this reaches the next line, past rows that
     // blend two texts.
     let next = tracks[i].gap / 12.0 + 3.0
@@ -87,7 +93,7 @@ priv fn scan_lines(luma: Luma, formats: u32, scale: f64, mut out: Vec<Track>) {
                 Runs.reverse_of(mut back, runs)
                 scan_runs(back, formats, line, step, column, true, mut tracks)
             }
-            line += if tracks.len() > before { near } else { step }
+            line += if unsettled(tracks, line, column) { std.num.min(DENSE, step) } else if tracks.len() > before { near } else { step }
         }
     }
     for t in move tracks {
@@ -120,7 +126,8 @@ priv fn read_at(w: [i64], i: u64, formats: u32) -> Option<Read> {
     if formats & (EAN_13 | UPC_A) != 0 { if read_ean13(w, i, formats) is .Some(hit) { return .Some(hit) } }
     if formats & EAN_8 != 0 { if read_ean8(w, i) is .Some(hit) { return .Some(hit) } }
     if formats & CODE_128 != 0 { if read_code128(w, i) is .Some(hit) { return .Some(hit) } }
-    if formats & CODE_39 != 0 { return read_code39(w, i) }
+    if formats & CODE_39 != 0 { if read_code39(w, i) is .Some(hit) { return .Some(hit) } }
+    if formats & ITF != 0 { return read_itf(w, i) }
     .None
 }
 
@@ -152,6 +159,7 @@ priv fn track(mut tracks: Vec<Track>, move r: Read, lo: i64, hi: i64, line: i64,
         if tracks[i].found.format != r.format || !same_bytes(tracks[i].found.data, r.data) { continue }
         // The same text further along the line, or after a clear gap, is another label.
         if lo >= tracks[i].hi || hi <= tracks[i].lo || line - tracks[i].last > step * 12 { continue }
+        if r.format == ID_ITF { Track.follow(mut tracks[i], lo, hi, line) }
         tracks[i].lo = lo
         tracks[i].hi = hi
         tracks[i].last = line
@@ -171,7 +179,29 @@ priv fn track(mut tracks: Vec<Track>, move r: Read, lo: i64, hi: i64, line: i64,
         [Point { x: a, y: top }, Point { x: z, y: top }, Point { x: z, y: bottom }, Point { x: a, y: bottom }]
     }
     let found = Found { format: r.format, flags: r.flags, eci: NO_ECI, data: r.data, corners }
-    tracks.push(Track { found, column, flipped, lo, hi, last: line, reads: 1, gap: 0.0 })
+    tracks.push(Track { found, column, flipped, lo, hi, last: line, reads: 1, gap: 0.0, since: line, whole: false })
+}
+
+/// Counts on or starts again at a next read of an Interleaved 2 of 5. Inside a longer code, a slanted line may see
+/// a start and a stop between two bars, but only until the next bar: at any angle, for at most half the width of a
+/// wide space and the part of a wide bar that passes for a narrow one. That is 2.5 modules, so 3 in a row are
+/// proof. In a code such as 565656 the next pair of digits gives the same text again. Up to 45 degrees, that read
+/// has moved further along the line than the lines are apart; beyond, it is more than 3 modules further down.
+priv fn Track.follow(mut t: Track, lo: i64, hi: i64, line: i64) {
+    // A digit takes three wide bars of three modules, or less, and so do the start and stop together.
+    let three = (hi - lo) / (3 * (t.found.data.len() + 1).to_i64())
+    let down = (line - t.last) * SUB
+    if down > three || (lo - t.lo).abs() > down + SUB { t.since = line }
+    if (line + 1 - t.since) * SUB >= three { t.whole = true }
+}
+
+/// Whether an Interleaved 2 of 5 on this line, or just before it, still needs lines close together.
+priv fn unsettled(tracks: Vec<Track>, line: i64, column: bool) -> bool {
+    for i in 0..tracks.len() {
+        let t = tracks[i]
+        if t.found.format == ID_ITF && !t.whole && t.column == column && line - t.last <= DENSE { return true }
+    }
+    false
 }
 
 /// For formats with a checksum: a quiet zone may be cut off by the image edge, but not by other ink.

@@ -56,9 +56,37 @@ test('a Data Matrix with a line drawn around it, photographed from a screen', as
   assert.deepEqual(texts(await detector.detect(phonePhoto, { formats: ['data_matrix'] })), ['data_matrix Hello'])
 })
 
-test('a Code 39 with bars of two pixels, filmed from a screen', async () => {
-  const data = new Uint8Array(gunzipSync(readFileSync(new URL('./fixtures/phone-code-39.grey.gz', import.meta.url))))
-  assert.deepEqual(texts(await detector.detect({ data, width: 660, height: 180 }, { formats: ['code_39'] })), ['code_39 123456789'])
+for (const [format, file, text] of [['code_39', 'phone-code-39', '123456789'], ['itf', 'phone-itf', '1234567895']]) {
+  test(`${format}, filmed from a screen`, async () => {
+    const data = new Uint8Array(gunzipSync(readFileSync(new URL(`./fixtures/${file}.grey.gz`, import.meta.url))))
+    assert.deepEqual(texts(await detector.detect({ data, width: 660, height: 180 }, { formats: [format] })), [`${format} ${text}`])
+  })
+}
+
+test('a part of an Interleaved 2 of 5 is never read as a shorter code', async () => {
+  const wrong = []
+  let whole = 0
+  const check = async (symbol, image, how) => {
+    for (const { text } of await detector.detect(image, { formats: ['itf'] })) {
+      if (text === symbol.text) whole++
+      else wrong.push(`${symbol.text} ${how} as ${text}`)
+    }
+  }
+  for (const symbol of fixtures.filter((f) => f.format === 'itf')) {
+    const { data, width, height } = render(symbol, { scale: 2 })
+    for (let cut = 4; cut < width - 4; cut += 2) for (const [from, to] of [[0, cut], [cut, width]]) {
+      const part = new Uint8Array((to - from) * height)
+      for (let y = 0; y < height; y++) part.set(data.subarray(y * width + from, y * width + to), y * (to - from))
+      await check(symbol, { data: part, width: to - from, height }, `from ${from} to ${to}`)
+    }
+    // Tall bars, so that slanted lines enter and leave anywhere, with white paper around them.
+    const tall = { ...symbol, format: 'qr_code', rows: Array(60).fill(symbol.rows.at(symbol.rows.length >> 1)) }
+    for (let angle = 2; angle < 90; angle += 2) {
+      await check(symbol, render(tall, { scale: 2, angle, width: 400, height: 400 }), `at ${angle} degrees`)
+    }
+  }
+  assert.ok(whole > 0)
+  assert.deepEqual(wrong, [])
 })
 
 test('a format without a checksum needs the extra proof', async () => {

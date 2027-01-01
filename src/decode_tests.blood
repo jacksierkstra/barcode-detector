@@ -81,6 +81,36 @@ test "Code 39 from ratio 2 to 3, its least length and quiet zones" {
     }
 }
 
+/// The runs of an Interleaved 2 of 5 symbol with wide bars of `wide` narrow ones.
+priv fn itf_runs(text: [u8], wide: i64, margin: i64) -> Vec<i64> {
+    let out: Vec<i64> = [margin, 32, 32, 32, 32]
+    for i in 0..text.len() / 2 {
+        for k in 0..10u64 {
+            let bits = ITF_DIGITS[(text[i * 2 + k % 2] - '0').to_u64()]
+            out.push(if bits >> (8 - k / 2 * 2).to_u16() & 1 == 1 { wide } else { 32 })
+        }
+    }
+    for w in [wide, 32, 32, margin] { out.push(w) }
+    out
+}
+
+test "Interleaved 2 of 5 from ratio 2 to 3, its least length, quiet zones, start and stop" {
+    for wide in [64i64, 80, 96] {
+        let runs = itf_runs("0123456789", wide, 320)
+        let .Some(a) = read_itf(runs, 1) else { assert false; return }
+        assert same_bytes(a.data, "0123456789")
+        assert a.end == 58
+        assert read_itf(itf_runs("012345", wide, 320), 1) is .Some(_)
+        assert read_itf(itf_runs("0123", wide, 320), 1) is .None
+        assert read_itf(itf_runs("012345", wide, 160), 1) is .None
+        runs[1] = wide
+        assert read_itf(runs, 1) is .None
+        runs[1] = 32
+        runs[55] = 32
+        assert read_itf(runs, 1) is .None
+    }
+}
+
 test "QR segments: known message, and every cut-off version of it" {
     // Alphanumeric "HELLO WORLD", from ISO/IEC 18004.
     let data: Vec<u8> = [0x20, 0x5B, 0x0B, 0x78, 0xD1, 0x72, 0xDC, 0x4D, 0x43, 0x40, 0xEC, 0x11]

@@ -11,38 +11,6 @@ const CODE39_LEAST: u64 = 3
 /// Wide and narrow must differ by this part of a character.
 const CODE39_MARGIN: i64 = 48
 
-/// Some of the bars or spaces of a character: a bit for each, as in `CODE39`, their widths together, and how
-/// much wider the thinnest of them is than the widest other one.
-priv struct Widest { bits: u16, sum: i64, gap: i64 }
-
-/// The `count` widest of the five bars (`from` is 0) or the four spaces (`from` is 1) of a character.
-priv fn widest(c: [i64], from: u64, count: u64) -> Widest {
-    let bits: u16 = 0
-    let sum: i64 = 0
-    let thinnest: i64 = std.i64.MAX
-    let other: i64 = 0
-    let bit: u16 = 256 >> from.to_u16()
-    let k = from
-    while k < 9 {
-        let wider: u64 = 0
-        let j = from
-        while j < 9 {
-            if c[j] > c[k] || (c[j] == c[k] && j < k) { wider += 1 }
-            j += 2
-        }
-        if wider < count {
-            bits = bits | bit
-            sum += c[k]
-            thinnest = std.num.min(thinnest, c[k])
-        } else {
-            other = std.num.max(other, c[k])
-        }
-        bit = bit >> 2
-        k += 2
-    }
-    Widest { bits, sum, gap: thinnest - other }
-}
-
 /// The character whose nine runs, `size` wide together, start at run `i`, or 0. Blur changes bars and spaces
 /// differently, so they are never compared with each other.
 priv fn code39_char(w: [i64], i: u64, size: i64) -> u8 {

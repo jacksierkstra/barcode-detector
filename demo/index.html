@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>barcode-detector: a small barcode reader for the browser</title>
-<meta name="description" content="Reads EAN, UPC, Code 128, Code 39, QR Code and Data Matrix from camera, video or images. WebAssembly, no dependencies.">
+<meta name="description" content="Reads EAN, UPC, Code 128, Code 39, Interleaved 2 of 5, QR Code and Data Matrix from camera, video or images. WebAssembly, no dependencies.">
 <meta property="og:title" content="barcode-detector">
 <meta property="og:description" content="A small barcode reader in WebAssembly. Try it with your camera.">
 <meta property="og:url" content="https://jacksierkstra.github.io/barcode-detector/">
@@ -24,7 +24,7 @@
     <div><dt>WebAssembly</dt><dd id="size-wasm">–</dd></div>
     <div><dt>JavaScript</dt><dd id="size-js">–</dd></div>
     <div><dt>Dependencies</dt><dd>0</dd></div>
-    <div><dt>Formats</dt><dd>7</dd></div>
+    <div><dt>Formats</dt><dd>8</dd></div>
   </dl>
   <figure class="phone"><div id="phone"></div><figcaption>Open on your phone</figcaption></figure>
 </header>
@@ -117,7 +117,7 @@
       <p>Install it with <code>npm install @jacksierkstra/barcode-detector</code>. The <a href="https://github.com/jacksierkstra/barcode-detector#readme">README</a> covers every option.</p>
       <h3>What it does not read</h3>
       <ul class="limits">
-        <li>EAN, UPC, Code 128 and Code 39 at a slant: short codes stop at about 20°, long ones at a few degrees. Quarter turns are fine.</li>
+        <li>EAN, UPC, Code 128, Code 39 and Interleaved 2 of 5 at a slant: short codes stop at about 20°, long ones at a few degrees. Quarter turns are fine.</li>
         <li>Light codes on a dark background, codes on curved surfaces, and heavy blur.</li>
         <li>Other formats, such as PDF417 or Aztec.</li>
       </ul>

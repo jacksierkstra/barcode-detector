@@ -5,6 +5,7 @@ import { BarcodeFormat, DEFAULT_FORMATS, type Barcode } from './types.ts'
 const FORMATS: readonly BarcodeFormat[] = [
   BarcodeFormat.Ean13, BarcodeFormat.Ean8, BarcodeFormat.UpcA,
   BarcodeFormat.Code128, BarcodeFormat.QrCode, BarcodeFormat.DataMatrix, BarcodeFormat.Code39,
+  BarcodeFormat.Itf,
 ]
 const FLAG_GS1 = 1
 const FLAG_KANJI = 2

@@ -1,0 +1,71 @@
+namespace barcode
+
+/// Which of a digit's five bars or spaces are wide, the first in the highest of every second bit.
+const ITF_DIGITS: [u16; 10] = [0x014, 0x101, 0x041, 0x140, 0x011, 0x110, 0x050, 0x005, 0x104, 0x044]
+const ITF_LEAST: u64 = 6
+/// Wide and narrow must differ by this part of a pair.
+const ITF_MARGIN: i64 = 48
+
+/// The digit in the five bars (`from` is 0) or the five spaces (`from` is 1) of a pair.
+priv fn itf_digit(c: [i64], from: u64, size: i64) -> Option<u8> {
+    let w = widest(c, from, 2)
+    if w.gap * ITF_MARGIN < size { return .None }
+    for d in 0..10u64 { if ITF_DIGITS[d] << (1 - from).to_u16() == w.bits { return .Some('0' + d.to_u8()) } }
+    .None
+}
+
+/// Whether run `k` is wide, next to the pair `c`. Blur changes bars and spaces differently, so a run is only
+/// compared with its own kind.
+priv fn itf_wide(w: [i64], k: u64, c: [i64], from: u64) -> bool {
+    let two = widest(c, from, 2).sum
+    let all: i64 = 0
+    for j in 0..5u64 { all += c[from + j * 2] }
+    // Halfway between the mean of the two wide ones and that of the three narrow ones.
+    w[k] * 12 > two + all * 2
+}
+
+/// Whether the four narrow runs of the start lead to the pair `c`.
+priv fn itf_starts(w: [i64], i: u64, c: [i64]) -> bool {
+    for k in 0..4u64 { if itf_wide(w, i + k, c, k % 2) { return false } }
+    true
+}
+
+/// Whether the stop, a wide bar and two narrow runs, is at run `i`, after the pair `c`.
+priv fn itf_stops(w: [i64], i: u64, c: [i64]) -> bool {
+    itf_wide(w, i, c, 0) && !itf_wide(w, i + 1, c, 1) && !itf_wide(w, i + 2, c, 0)
+}
+
+/// Adds the two digits of a pair, `size` wide, unless they are unclear.
+priv fn itf_pair(c: [i64], size: i64, mut data: Vec<u8>) -> bool {
+    let .Some(a) = itf_digit(c, 0, size) else { return false }
+    let .Some(b) = itf_digit(c, 1, size) else { return false }
+    data.push(a)
+    data.push(b)
+    true
+}
+
+/// Reads the pairs of digits between start and stop. The symbol has no checksum that can be told from its text, and
+/// both ends also occur inside it: `Track.follow` tells what a slanted line reads from a part of it.
+priv fn read_itf(w: [i64], i: u64) -> Option<Read> {
+    if i + 14 >= w.len() { return .None }
+    let size: i64 = 0
+    for k in i + 4..i + 14 { size += w[k] }
+    // Nine modules when wide bars are three, so that blur may take one of the ten.
+    let margin = size / 2
+    if w[i - 1] < margin || !itf_starts(w, i, w[i + 4..i + 14]) { return .None }
+    let data: Vec<u8> = []
+    let at = i + 4
+    while at + 13 < w.len() {
+        let c = w[at..at + 10]
+        let sum: i64 = 0
+        for k in 0..10u64 { sum += c[k] }
+        if sum * 8 < size * 7 || sum * 8 > size * 9 || !itf_pair(c, sum, mut data) { return .None }
+        size = sum
+        at += 10
+        if w[at + 3] >= margin {
+            if data.len() < ITF_LEAST || !itf_stops(w, at, c) { return .None }
+            return .Some(Read { format: ID_ITF, flags: 0, data, end: at + 3 })
+        }
+    }
+    .None
+}

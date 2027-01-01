@@ -50,7 +50,7 @@ if (isMainThread) {
   })
   describe('1D codes as a phone sees them', async () => {
     const detector = await createDetector()
-    const linear = fixtures.filter((f) => /^(ean|upc|code)/.test(f.format) && f.text.length < 25)
+    const linear = fixtures.filter((f) => /^(ean|upc|code|itf)/.test(f.format) && f.text.length < 25)
     const paper = { dark: 60, light: 190 }
     test('a photo of a screen', async () => {
       const codes = await detector.detect(phonePhoto, { formats: ['ean_13', 'ean_8', 'upc_a', 'code_128'] })

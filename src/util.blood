@@ -41,3 +41,36 @@ pub fn same_bytes(a: [u8], b: [u8]) -> bool {
     for i in 0..a.len() { if a[i] != b[i] { return false } }
     true
 }
+
+/// Some of the bars or spaces of a character: a bit for each run, the last in the lowest, their widths together,
+/// and how much wider the thinnest of them is than the widest other one.
+pub struct Widest { bits: u16, sum: i64, gap: i64 }
+
+/// The `count` widest of the bars (`from` is 0) or the spaces (`from` is 1) of the character `c`.
+pub fn widest(c: [i64], from: u64, count: u64) -> Widest {
+    let n = c.len()
+    let bits: u16 = 0
+    let sum: i64 = 0
+    let thinnest: i64 = std.i64.MAX
+    let other: i64 = 0
+    let bit: u16 = 1 << (n - 1 - from).to_u16()
+    let k = from
+    while k < n {
+        let wider: u64 = 0
+        let j = from
+        while j < n {
+            if c[j] > c[k] || (c[j] == c[k] && j < k) { wider += 1 }
+            j += 2
+        }
+        if wider < count {
+            bits = bits | bit
+            sum += c[k]
+            thinnest = std.num.min(thinnest, c[k])
+        } else {
+            other = std.num.max(other, c[k])
+        }
+        bit = bit >> 2
+        k += 2
+    }
+    Widest { bits, sum, gap: thinnest - other }
+}
