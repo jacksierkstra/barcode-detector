@@ -56,23 +56,23 @@ test('a Data Matrix with a line drawn around it, photographed from a screen', as
   assert.deepEqual(texts(await detector.detect(phonePhoto, { formats: ['data_matrix'] })), ['data_matrix Hello'])
 })
 
-for (const [format, file, text] of [['code_39', 'phone-code-39', '123456789'], ['itf', 'phone-itf', '1234567895']]) {
+for (const [format, file, text] of [['code_39', 'phone-code-39', '123456789'], ['itf', 'phone-itf', '1234567895'], ['codabar', 'phone-codabar', 'A123456789B']]) {
   test(`${format}, filmed from a screen`, async () => {
     const data = new Uint8Array(gunzipSync(readFileSync(new URL(`./fixtures/${file}.grey.gz`, import.meta.url))))
     assert.deepEqual(texts(await detector.detect({ data, width: 660, height: 180 }, { formats: [format] })), [`${format} ${text}`])
   })
 }
 
-test('a part of an Interleaved 2 of 5 is never read as a shorter code', async () => {
+test('a part of an Interleaved 2 of 5 or a Codabar is never read as a shorter code', async () => {
   const wrong = []
   let whole = 0
   const check = async (symbol, image, how) => {
-    for (const { text } of await detector.detect(image, { formats: ['itf'] })) {
+    for (const { text } of await detector.detect(image, { formats: [symbol.format] })) {
       if (text === symbol.text) whole++
       else wrong.push(`${symbol.text} ${how} as ${text}`)
     }
   }
-  for (const symbol of fixtures.filter((f) => f.format === 'itf')) {
+  for (const symbol of fixtures.filter((f) => ['itf', 'codabar'].includes(f.format))) {
     const { data, width, height } = render(symbol, { scale: 2 })
     for (let cut = 4; cut < width - 4; cut += 2) for (const [from, to] of [[0, cut], [cut, width]]) {
       const part = new Uint8Array((to - from) * height)

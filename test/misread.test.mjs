@@ -20,6 +20,12 @@ const CODE_39 = {
 /** Widths of the five bars or spaces of a digit: 2 is wide. */
 const ITF = ['11221', '21112', '12112', '22111', '11212', '21211', '12211', '11122', '21121', '12121']
 
+/** Which of the seven bars and spaces of a character are wide, the first in the highest bit. */
+const CODABAR = {
+  0: 0x03, 1: 0x06, 2: 0x09, 3: 0x60, 4: 0x12, 5: 0x42, 6: 0x21, 7: 0x24, 8: 0x30, 9: 0x48, '-': 0x0c, $: 0x18,
+  ':': 0x45, '/': 0x51, '.': 0x54, '+': 0x15, A: 0x1a, B: 0x29, C: 0x0b, D: 0x0e,
+}
+
 /** Every 1D format at once: one may be misread as another. */
 const FORMATS = Object.values(BarcodeFormat).filter((format) => !['qr_code', 'data_matrix'].includes(format))
 const PER_BLUR = 400
@@ -56,6 +62,13 @@ const encoders = {
     const wide = 2 + int(5) / 4
     const pairs = text.match(/../g).flatMap(([a, b]) => [...ITF[a]].flatMap((bar, i) => [bar, ITF[b][i]]))
     return { text, widths: [...'1111', ...pairs, ...'211'].map((w) => (w === '2' ? wide : 1)) }
+  },
+  codabar(int) {
+    const letter = () => 'ABCD'[int(4)]
+    const text = letter() + Array.from({ length: 3 + int(10) }, () => '0123456789-$:/.+'[int(16)]).join('') + letter()
+    const wide = 2 + int(5) / 4
+    const widths = [...text].flatMap((c) => [1, ...Array.from({ length: 7 }, (_, i) => ((CODABAR[c] >> (6 - i)) & 1 ? wide : 1))])
+    return { text, widths: widths.slice(1) }
   },
 }
 

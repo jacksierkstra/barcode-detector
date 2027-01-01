@@ -1,0 +1,67 @@
+namespace barcode
+
+const CODABAR_TEXT: str = "0123456789-$:/.+ABCD"
+/// Which of a character's seven bars and spaces are wide, the first in the highest bit.
+const CODABAR_WIDE: [u16; 20] = [
+    0x03, 0x06, 0x09, 0x60, 0x12, 0x42, 0x21, 0x24, 0x30, 0x48, 0x0C, 0x18, 0x45, 0x51, 0x54, 0x15, 0x1A, 0x29, 0x0B, 0x0E,
+]
+/// Three characters and the letters around them.
+const CODABAR_LEAST: u64 = 5
+/// Wide and narrow must differ by this part of a character.
+const CODABAR_MARGIN: i64 = 48
+
+/// How wide the seven runs from run `i` are together.
+priv fn codabar_size(w: [i64], i: u64) -> i64 {
+    let sum: i64 = 0
+    for k in i..i + 7 { sum += w[k] }
+    sum
+}
+
+/// The character whose seven runs, `size` wide together, start at run `i`, or 0. Printers differ in their widths and
+/// blur changes bars and spaces differently, so bars are only compared with bars and spaces with spaces.
+priv fn codabar_char(w: [i64], i: u64, size: i64) -> u8 {
+    let c = w[i..i + 7]
+    let bars = widest(c, 0, 1)
+    let three = widest(c, 0, 3)
+    let spaces = widest(c, 1, 1)
+    let other = widest(c, 1, 2)
+    if other.gap > spaces.gap { std.mem.swap(mut spaces, mut other) }
+    // One bar is wide with one or two spaces or, in `:/.+`, three bars without a space.
+    if three.gap > bars.gap && three.gap > spaces.gap * 2 {
+        bars = three
+        spaces = Widest { bits: 0, sum: 0, gap: three.gap }
+    } else if other.gap * 3 > spaces.gap * 2 { return 0 }
+    if std.num.min(bars.gap, spaces.gap) * CODABAR_MARGIN < size { return 0 }
+    let pattern = bars.bits | spaces.bits
+    let text: [u8] = CODABAR_TEXT
+    for k in 0..20u64 { if CODABAR_WIDE[k] == pattern { return text[k] } }
+    0
+}
+
+/// Reads from one of the letters A to D to the next. The symbol has no checksum.
+priv fn read_codabar(w: [i64], i: u64) -> Option<Read> {
+    if i + 7 >= w.len() { return .None }
+    let size = codabar_size(w, i)
+    // Nine modules when wide bars are three, so that blur may take one of the ten.
+    let margin = size * 7 / 10
+    if w[i - 1] < margin { return .None }
+    let data: Vec<u8> = []
+    let at = i
+    while at + 7 < w.len() {
+        let sum = codabar_size(w, at)
+        // Characters have two or three wide runs, so their sizes differ.
+        if sum * 4 < size * 3 || sum * 3 > size * 4 { return .None }
+        let c = codabar_char(w, at, sum)
+        let letter = c >= 'A'
+        if c == 0 || (at == i && !letter) { return .None }
+        data.push(c)
+        if letter && at > i {
+            if data.len() < CODABAR_LEAST || w[at + 7] < margin { return .None }
+            return .Some(Read { format: ID_CODABAR, flags: 0, data, end: at + 7 })
+        }
+        if w[at + 7] * 3 > sum { return .None }
+        size = sum
+        at += 8
+    }
+    .None
+}

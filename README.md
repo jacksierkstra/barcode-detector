@@ -1,14 +1,14 @@
 # barcode-detector
 
 A small barcode reader written in [Blood](https://github.com/anomalyco/blood) and compiled to
-WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 72 KB
-(34 KB gzipped) with no imports and no SIMD; the compiled TypeScript adds 9 KB gzipped. No dependencies.
+WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 74 KB
+(35 KB gzipped) with no imports and no SIMD; the compiled TypeScript adds 9 KB gzipped. No dependencies.
 
 **[Try the demo](https://jacksierkstra.github.io/barcode-detector/)** with your camera or an image.
 
 Reads **EAN-13, EAN-8, UPC-A, Code 128 / GS1-128, QR Code** and **Data Matrix** (ECC 200), several per
-image, in any quarter turn (2D codes at any angle), mirrored or not. **Code 39** and
-**Interleaved 2 of 5** (also ITF-14) are read only when `formats` names them.
+image, in any quarter turn (2D codes at any angle), mirrored or not. **Code 39**,
+**Interleaved 2 of 5** (also ITF-14) and **Codabar** are read only when `formats` names them.
 
 ```sh
 npm install @jacksierkstra/barcode-detector
@@ -91,7 +91,7 @@ Needs Blood 0.0.25, Node, `make`, clang 16+ and `wasm-ld` (or Rust, whose bundle
 ```sh
 npm ci                   # TypeScript and the analysers
 npm run build            # dist/: barcode.wasm, ES modules and type declarations
-npm test                 # unit tests, build, type checks, 233 symbols under 18 distortions, phone pictures, random blurred codes, API and scanner tests
+npm test                 # unit tests, build, type checks, 237 symbols under 18 distortions, phone pictures, random blurred codes, API and scanner tests
 npm run test:browser     # every browser source and the demo page in headless Chromium, with a fake camera
 npm run build:demo       # site/: the demo page, from dist/
 npm run bench
@@ -104,12 +104,12 @@ Median milliseconds for a cluttered 1280×720 grey frame, Node 26 on an arm64 Li
 
 | Formats | ms |
 |---|---:|
-| 1D only | 2–4.5 |
+| 1D in `DEFAULT_FORMATS` | 2–4.5 |
 | QR only | 2.5 |
 | Data Matrix only | 3.5 |
-| all | 6.5–9 |
+| `DEFAULT_FORMATS` | 6.5–9 |
 
-All formats, by frame size and option. `region` is the middle quarter of the frame, `maxSize` half its width:
+`DEFAULT_FORMATS`, by frame size and option. `region` is the middle quarter of the frame, `maxSize` half its width:
 
 | Frame | ms | `region` | `maxSize` |
 |---|---:|---:|---:|
@@ -131,6 +131,8 @@ Blood records before each trap; `make KEEP_TRAPS=1` keeps it, for debugging.
 - Interleaved 2 of 5 (`itf`) needs the same proof with at least six digits, and lines that agree over three modules in a row,
   because its start and stop also occur inside a code. If white paper or glare covers one end, the rest can still look
   like a complete, shorter code: check the length if you know it. A check digit stays in the text.
+- Codabar needs the same proof as Code 39, with at least three characters between its start and stop letters. The letters,
+  A to D, are part of the text.
 - Large QR codes (version 13 and up) can fail under strong perspective.
 - Not supported: light-on-dark codes, curved surfaces, heavy blur, and other formats.
 - Blood is pre-alpha. The compiler version is pinned in `package.blood`; expect work when upgrading.
@@ -150,7 +152,7 @@ It returns the number of records in `out`, `-1` for bad arguments or `-2` if `ou
 ## Layout
 
 `src/image.blood` thresholds the image for `qr` and `datamatrix`; `runs` measures bars and spaces; `linear`, `qr` and `datamatrix` find codes;
-`ean`, `code128`, `code39` and `itf` decode for `linear`;
+`ean`, `code128`, `code39`, `itf` and `codabar` decode for `linear`;
 `grid` (perspective sampling), `rs` (Reed-Solomon) and `util` are shared; `root` is the export.
 
 In `lib/`, `scanner` runs the modes and events, `frames` follows live sources, `pixels` turns a source into pixels,

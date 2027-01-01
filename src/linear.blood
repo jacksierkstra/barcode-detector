@@ -26,7 +26,7 @@ const HALVE_ABOVE: i64 = 640
 /// blur may have turned one digit into another that passes the checksum too.
 const MARGIN: i64 = 7
 /// Formats that may lack a checksum and so need the extra proof of ADR-0003.
-const UNCHECKED: u32 = CODE_39 | ITF
+const UNCHECKED: u32 = CODE_39 | ITF | CODABAR
 /// How many lines must agree on a text with a checksum, and on one without.
 const LINES: u64 = 2
 const LINES_UNCHECKED: u64 = 3
@@ -127,7 +127,8 @@ priv fn read_at(w: [i64], i: u64, formats: u32) -> Option<Read> {
     if formats & EAN_8 != 0 { if read_ean8(w, i) is .Some(hit) { return .Some(hit) } }
     if formats & CODE_128 != 0 { if read_code128(w, i) is .Some(hit) { return .Some(hit) } }
     if formats & CODE_39 != 0 { if read_code39(w, i) is .Some(hit) { return .Some(hit) } }
-    if formats & ITF != 0 { return read_itf(w, i) }
+    if formats & ITF != 0 { if read_itf(w, i) is .Some(hit) { return .Some(hit) } }
+    if formats & CODABAR != 0 { return read_codabar(w, i) }
     .None
 }
 

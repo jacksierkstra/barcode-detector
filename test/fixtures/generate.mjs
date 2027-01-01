@@ -16,6 +16,7 @@ const cases = [
   ['code_39', 'CODE39', '+/.-P'],
   ['itf', 'C25INTER', '1234567895'], ['itf', 'C25INTER', '001122'], ['itf', 'C25INTER', '5656565656'], ['itf', 'C25INTER', '34567890123456789012'],
   ['itf', 'ITF14', '09501101530003'], ['itf', 'ITF14', '15400141288763', '--box'],
+  ['codabar', 'CODABAR', 'A123456789B'], ['codabar', 'CODABAR', 'C0-$D'], ['codabar', 'CODABAR', 'B98:7/6.5+4A'], ['codabar', 'CODABAR', 'D31117013206375C'],
   ['qr_code', 'QRCODE', '12345678'], ['qr_code', 'QRCODE', 'HELLO WORLD $%*+-./:'], ['qr_code', 'QRCODE', 'https://example.com/?q=barcode'],
   ['qr_code', 'QRCODE', 'https://jacksierkstra.github.io/barcode-detector/'],
   ['qr_code', 'QRCODE', 'Größe é'], ['qr_code', 'QRCODE', '日本語テキスト'], ['qr_code', 'QRCODE', 'Ünï – €uro 😀', '--eci=26'],
@@ -32,7 +33,7 @@ cases.push(['qr_code', 'QRCODE', digits(7000), '--vers=40', '--secure=1'])
 /** Bearer bars: a frame four modules thick, twelve from the symbol. The dump leaves them out. */
 const framed = (row) => ['F'.repeat(row.length + 8), ...Array(10).fill(`F000${row}000F`), 'F'.repeat(row.length + 8)].flatMap((line) => Array(4).fill(line))
 /** 1D symbols repeat (or extend) one row, so the first is enough. */
-const rowsOf = (format, rows, options) => (!/^(ean|upc|code|itf)/.test(format) ? rows : options.includes('--box') ? framed(rows[0]) : [rows[0]])
+const rowsOf = (format, rows, options) => (!/^(ean|upc|code|itf|codabar)/.test(format) ? rows : options.includes('--box') ? framed(rows[0]) : [rows[0]])
 
 const gs1Text = (text) => text.replace(/\[(\d+)\]/g, (_, ai, at) => (at && /\[10\][^[]*$/.test(text.slice(0, at)) ? '\x1d' : '') + ai)
 const fixtures = cases.map(([format, symbology, data, ...options]) => {

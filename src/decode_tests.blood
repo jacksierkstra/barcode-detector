@@ -111,6 +111,35 @@ test "Interleaved 2 of 5 from ratio 2 to 3, its least length, quiet zones, start
     }
 }
 
+/// The runs of a Codabar symbol with wide bars of `wide` narrow ones and wide spaces an eighth narrower.
+priv fn codabar_runs(text: [u8], wide: i64, margin: i64) -> Vec<i64> {
+    let out: Vec<i64> = [margin]
+    let all: [u8] = CODABAR_TEXT
+    for c in text {
+        for k in 0..20u64 {
+            if all[k] != c { continue }
+            for e in 0..7u64 { out.push(if CODABAR_WIDE[k] >> (6 - e).to_u16() & 1 == 0 { 32 } else if e % 2 == 0 { wide } else { wide * 7 / 8 }) }
+        }
+        out.push(32)
+    }
+    out[out.len() - 1] = margin
+    out
+}
+
+test "Codabar from ratio 2 to 3, its letters, least length and quiet zones" {
+    for wide in [64i64, 80, 96] {
+        for text in ["A0123456789B", "C-$:/.+D", "B123A"] {
+            let .Some(a) = read_codabar(codabar_runs(text, wide, 320), 1) else { assert false; return }
+            assert same_bytes(a.data, text)
+            assert a.end == text.len() * 8
+        }
+        assert read_codabar(codabar_runs("A12B", wide, 320), 1) is .None
+        assert read_codabar(codabar_runs("01234B", wide, 320), 1) is .None
+        assert read_codabar(codabar_runs("A12345", wide, 320), 1) is .None
+        assert read_codabar(codabar_runs("A12345B", wide, 160), 1) is .None
+    }
+}
+
 test "QR segments: known message, and every cut-off version of it" {
     // Alphanumeric "HELLO WORLD", from ISO/IEC 18004.
     let data: Vec<u8> = [0x20, 0x5B, 0x0B, 0x78, 0xD1, 0x72, 0xDC, 0x4D, 0x43, 0x40, 0xEC, 0x11]
