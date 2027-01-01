@@ -91,7 +91,7 @@ Needs Blood 0.0.25, Node, `make`, clang 16+ and `wasm-ld` (or Rust, whose bundle
 ```sh
 npm ci                   # TypeScript and the analysers
 npm run build            # dist/: barcode.wasm, ES modules and type declarations
-npm test                 # unit tests, build, type checks, 249 symbols under 18 distortions, phone pictures, random blurred codes, API and scanner tests
+npm test                 # unit tests, build, type checks, 250 symbols under 18 distortions, phone pictures, random blurred codes, API and scanner tests
 npm run test:browser     # every browser source and the demo page in headless Chromium, with a fake camera
 npm run build:demo       # site/: the demo page, from dist/
 npm run bench
@@ -124,9 +124,9 @@ Blood records before each trap; `make KEEP_TRAPS=1` keeps it, for debugging.
 ## Benchmark your phone
 
 Open [the benchmark page](https://jacksierkstra.github.io/barcode-detector/benchmark.html) on a computer and scan its code with a
-phone. The computer plays a fixed film of 12 barcodes, an easy and a hard one for each default format, five times over. The
-phone learns the film's clock from barcodes at the start, so it knows when each code appeared, and measures how long it
-took to read. It can put the results in a GitHub issue, which you submit yourself.
+phone. The computer plays a fixed film of 18 barcodes, from easy to very hard for each default format, three times over. The
+phone learns the film's clock from barcodes at the start, so it knows when each code was in view. It reports in
+how many of those frames it read the code, and how long the first read took. It can put the results in a GitHub issue, which you submit yourself.
 
 Compare results of the same set only. `demo/film.ts` defines the set.
 

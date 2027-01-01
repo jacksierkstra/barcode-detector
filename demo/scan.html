@@ -13,7 +13,7 @@
 <body>
 <header>
   <h1>Benchmark</h1>
-  <p>Open <strong>jacksierkstra.github.io/barcode-detector/benchmark.html</strong> on a computer, then start the camera here. Hold the phone sideways.</p>
+  <p>Open <strong>jacksierkstra.github.io/barcode-detector/benchmark.html</strong> on a computer, then start the camera here. Hold the phone upright.</p>
 </header>
 
 <noscript><p class="notice">The benchmark needs JavaScript.</p></noscript>
@@ -25,7 +25,8 @@
 
 <section id="results-panel" aria-labelledby="results-title" hidden>
   <h2 id="results-title">Your results</h2>
-  <p>Milliseconds from the moment a barcode appears until its text is known, without the fixed delay of screen and camera. They are precise to about one camera frame.</p>
+  <p>"Frames read" is the share of the examined frames with the barcode in view in which it was read. It says most about how hard a barcode is for your phone.</p>
+  <p>The time runs from the moment a barcode appears until its text is known, without the fixed delay of screen and camera. It is precise to about one examined frame, <span id="precision"></span> here.</p>
   <div class="times"><table id="times"></table></div>
   <h3>Share them</h3>
   <p>This opens a new issue on GitHub with the text below, which includes your browser and camera. Nothing is sent until you submit it there. If the form is empty, copy the text.</p>

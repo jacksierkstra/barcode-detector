@@ -36,9 +36,9 @@ its start. Aiming and reaction time stay out of the results. The owner approved 
 ## Acceptance Criteria
 
 - Every card is read from the stage itself, without a camera.
-- A whole film in Chromium, with the computer's page as the phone's camera, reads every card five times.
-- On a real phone, three runs give medians for the easy cards within about two camera frames of each other, and the hard
-  cards are neither all read nor all missed. Otherwise the drawings, distance or timing change before the page is announced.
+- A whole film in Chromium, with the computer's page as the phone's camera, reads every card in every round.
+- On a real phone, the easy cards are read in nearly every frame, and the hard ones are neither all read nor all missed.
+  Set 01 failed this: a Galaxy S25 read everything (GitHub issue 2), and its times only showed the frame rate. Otherwise the drawings, distance or timing change before the page is announced.
 
 ## Out of Scope
 

@@ -40,7 +40,7 @@ async function visit() {
   })
   await check('every card was read', () => {
     const rows = [...document.querySelectorAll('#times tr')].slice(1).map((row) => [...row.children].map((cell) => cell.textContent))
-    if (rows.length !== 12 || rows.some(([, read]) => read !== '5/5')) throw new Error(JSON.stringify(rows))
+    if (rows.length !== 18 || rows.some(([, , rounds]) => rounds !== '3/3')) throw new Error(JSON.stringify(rows))
   })
   await check('the issue is filled in', () => {
     const url = new URL($('#issue').href)

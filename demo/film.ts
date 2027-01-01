@@ -3,14 +3,14 @@
 import type { BarcodeFormat } from '@jacksierkstra/barcode-detector'
 import { random, type Distortion } from './symbol.ts'
 
-export const SET = '01'
+export const SET = '02'
 /** In pixels. A phone at the right distance has about one camera pixel for each. */
 export const STAGE = { width: 960, height: 600 }
 /** Pixels per module of the clock code, and the width of its 95 modules. */
 export const CLOCK_SCALE = 6
 export const CLOCK_WIDTH = 95 * CLOCK_SCALE
 
-export const ROUNDS = 5
+export const ROUNDS = 3
 /** All times are in ms. */
 const TICK = 100
 const CLOCK_TIME = 5000
@@ -26,19 +26,26 @@ export interface Card {
   drawing: Distortion
 }
 
+/** Three steps per format. On a sharp picture all of them read; the last ones are the first to go when it is less sharp. */
 export const CARDS: readonly Card[] = [
   { format: 'ean_13', text: '4006381333931', drawing: { scale: 6 } },
-  { format: 'ean_13', text: '8712345678906', hard: 'faint', drawing: { scale: 5, dark: 175 } },
+  { format: 'ean_13', text: '8712345678906', hard: 'faint', drawing: { scale: 3, dark: 200 } },
+  { format: 'ean_13', text: '9780201379624', hard: 'tiny', drawing: { scale: 1.7 } },
   { format: 'ean_8', text: '96385074', drawing: { scale: 6 } },
-  { format: 'ean_8', text: '73513537', hard: 'turned 10°', drawing: { scale: 4, angle: 10 } },
+  { format: 'ean_8', text: '73513537', hard: 'turned 25°', drawing: { scale: 3, angle: 25 } },
+  { format: 'ean_8', text: '00012348', hard: 'tiny', drawing: { scale: 1.7 } },
   { format: 'upc_a', text: '036000291452', drawing: { scale: 6 } },
-  { format: 'upc_a', text: '012345678905', hard: 'small', drawing: { scale: 2.5 } },
+  { format: 'upc_a', text: '012345678905', hard: 'small', drawing: { scale: 2 } },
+  { format: 'upc_a', text: '725272730706', hard: 'tiny', drawing: { scale: 1.7 } },
   { format: 'code_128', text: 'Hello, World!', drawing: { scale: 4 } },
-  { format: 'code_128', text: '010950110153000310ABC123\x1d17251231', hard: 'long', drawing: { scale: 3 } },
+  { format: 'code_128', text: '010950110153000310ABC123\x1d17251231', hard: 'long, small', drawing: { scale: 2 } },
+  { format: 'code_128', text: '1234567890', hard: 'tiny', drawing: { scale: 1.7 } },
   { format: 'qr_code', text: 'https://jacksierkstra.github.io/barcode-detector/', drawing: { scale: 12 } },
-  { format: 'qr_code', text: 'v10 ec2 !(/6=DKRY`', hard: 'dense, in perspective', drawing: { scale: 5, tilt: 0.1 } },
+  { format: 'qr_code', text: 'v10 ec2 !(/6=DKRY`', hard: 'dense, small', drawing: { scale: 3 } },
+  { format: 'qr_code', text: 'v10 ec3 !(/6=DKRY`', hard: 'dense, tiny', drawing: { scale: 2.5 } },
   { format: 'data_matrix', text: 'Hello', drawing: { scale: 20 } },
-  { format: 'data_matrix', text: '010950110153000310ABC123\x1d17251231', hard: 'small, turned 30°', drawing: { scale: 4, angle: 30 } },
+  { format: 'data_matrix', text: '010950110153000310ABC123\x1d17251231', hard: 'small, turned 30°', drawing: { scale: 3, angle: 30 } },
+  { format: 'data_matrix', text: 'lower case text encodation', hard: 'tiny, turned 30°', drawing: { scale: 2.5, angle: 30 } },
 ]
 
 /** One appearance of a card, from `from` until `to`. */

@@ -28,7 +28,7 @@ test('every card reads from the stage itself', async () => {
 test('the set is frozen: a change needs a new SET, and then a new hash here', () => {
   const pictures = CARDS.map((card) => createHash('sha256').update(render(symbolOf(card), { ...card.drawing, ...STAGE }).data).digest('hex'))
   const hash = createHash('sha256').update(JSON.stringify([CARDS, pictures, SHOWINGS, CLOSING, OVER])).digest('hex')
-  assert.deepEqual([SET, hash.slice(0, 16)], ['01', '04ca65f99337acf7'])
+  assert.deepEqual([SET, hash.slice(0, 16)], ['02', '80ee38f0645692ed'])
 })
 
 test('the film shows every card once per round, with blanks in between', () => {
@@ -83,8 +83,12 @@ function play({ latency = () => 0, drift = 0, until = OVER, bend = (codes) => co
 test('a run has the time of every read, and misses stay misses', () => {
   const { phase, run } = play({ latency: (card) => (card === 3 ? undefined : card * 50) })
   assert.equal(phase, 'done')
-  run.times.forEach((times, card) => {
+  run.readings.forEach(({ times, frames, read }, card) => {
     assert.equal(times.length, card === 3 ? 0 : ROUNDS)
+    assert.ok(frames >= 27 * ROUNDS && frames <= 28 * ROUNDS, `${frames} frames`)
+    // The first 100 ms do not count: a card that reads by then is read in every frame.
+    if (card <= 2) assert.equal(read, frames)
+    else assert.ok(card === 3 ? read === 0 : read > 0 && read < frames, `card ${card}: ${read} of ${frames}`)
     for (const time of times) assert.ok(time >= card * 50 && time <= card * 50 + 48 + 8, `card ${card}: ${time}`)
   })
   assert.deepEqual([run.duration, Math.round(run.fps), run.sizes, run.shift], [8, 25, [1, 1], 0])
@@ -113,11 +117,12 @@ test('before the film, the phone hears about its distance and other sets', () =>
 
 test('the issue has the results and fits in an address', () => {
   const { run } = play({ latency: (card) => (card === 3 ? undefined : 100) })
-  assert.deepEqual(rowsOf(run)[3], ['EAN-8, turned 10°', '0/5', '–', '–', '–'])
-  const body = bodyOf(run, { version: '1.2.3', commit: '0123456789', model: 'Phone', browser: 'x'.repeat(250), camera: { width: 1920, height: 1080, frameRate: 30 } })
+  assert.match(rowsOf(run)[3].join(), /^EAN-8, easy,0% of 8\d,0\/3,–$/)
+  const body = bodyOf(run, { version: '1.2.3', commit: '0123456789', model: 'Phone', browser: 'x'.repeat(250), camera: { width: 1080, height: 1920, frameRate: 30 }, cost: { pixels: 40, decoding: 20 } })
+  assert.match(body, /1080×1920, portrait at 30 fps/)
   const url = issueUrl(titleOf(run), body)
   assert.ok(url.length < 6000, `${url.length} characters`)
   const { searchParams } = new URL(url)
-  assert.match(searchParams.get('title'), /^Benchmark 01: 55\/60 read, median \d+ ms$/)
+  assert.match(searchParams.get('title'), /^Benchmark 02: 9\d% of frames read, 8 ms per frame$/)
   assert.equal(searchParams.get('body'), body)
 })

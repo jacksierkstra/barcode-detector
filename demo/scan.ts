@@ -1,10 +1,11 @@
 // The phone's side of the benchmark: follows the film and reports the times.
 import { createDetector, EventType, Scanner, type FrameDetector } from '@jacksierkstra/barcode-detector'
 import { cameraMessage, openCamera } from './camera.ts'
+import { costOf } from './cost.ts'
 import { loadData } from './data.ts'
 import { byId, copyButton, element } from './dom.ts'
 import type { Feed } from './feed.ts'
-import { bodyOf, COLUMNS, issueUrl, rowsOf, titleOf, type Setup } from './issue.ts'
+import { bodyOf, COLUMNS, issueUrl, precisionOf, rowsOf, titleOf, type Setup } from './issue.ts'
 import { Recorder, type Progress, type Run } from './score.ts'
 
 /** Camera pixels per pixel of the film. Within these, everyone scans at about the same size. */
@@ -19,6 +20,7 @@ const progress = byId('progress', HTMLProgressElement)
 const results = byId('results-panel', HTMLElement)
 const table = byId('times', HTMLTableElement)
 const text = byId('issue-text', HTMLElement)
+const precision = byId('precision', HTMLElement)
 const link = byId('issue', HTMLAnchorElement)
 byId('issue-code', HTMLElement).append(copyButton(() => text.textContent ?? ''))
 
@@ -53,11 +55,12 @@ function rowOf(tag: 'th' | 'td', cells: string[]): HTMLElement {
   return row
 }
 
-async function report(run: Run, camera: Setup['camera']): Promise<void> {
+async function report(run: Run, { camera, cost }: Pick<Setup, 'camera' | 'cost'>): Promise<void> {
   const { version, commit } = benchmark
   const title = titleOf(run)
-  const body = bodyOf(run, { version, commit, camera, model: await modelOf(), browser: navigator.userAgent })
+  const body = bodyOf(run, { version, commit, camera, cost, model: await modelOf(), browser: navigator.userAgent })
   table.replaceChildren(rowOf('th', COLUMNS), ...rowsOf(run).map((cells) => rowOf('td', cells)))
+  precision.textContent = `${precisionOf(run)} ms`
   text.textContent = body
   link.href = issueUrl(title, body)
   results.hidden = false
@@ -67,6 +70,7 @@ async function report(run: Run, camera: Setup['camera']): Promise<void> {
 function follow(feed: Feed, detector: FrameDetector, awake?: WakeLockSentinel): void {
   const recorder = new Recorder()
   const scanner = new Scanner(detector, { maxFps: 30 })
+  let finished = false
   end = (message) => {
     end = undefined
     scanner.stop()
@@ -78,13 +82,25 @@ function follow(feed: Feed, detector: FrameDetector, awake?: WakeLockSentinel): 
     start.hidden = false
     status.textContent = message
   }
+  const finish = async (run: Run) => {
+    finished = true
+    scanner.stop()
+    status.textContent = 'Measuring what a frame costs.'
+    try {
+      const cost = await costOf(feed.element as HTMLVideoElement, feed.size(), detector)
+      const camera = cameraOf(feed)
+      end?.('Done.')
+      await report(run, { camera, cost })
+    } catch (error) {
+      // When the page was hidden meanwhile, the visitor already knows.
+      end?.(`Measuring failed: ${error instanceof Error ? error.message : error}`)
+    }
+  }
   scanner.addEventListener(EventType.Frame, ({ barcodes, duration }) => {
     const now = performance.now()
     const state = recorder.add({ start: now - duration, end: now, barcodes })
     if (state.phase === 'done') {
-      const camera = cameraOf(feed)
-      end?.('Done.')
-      void report(state.run, camera)
+      void finish(state.run)
     } else if (state.phase === 'failed') {
       end?.(`${state.reason} This run does not count.`)
     } else {
@@ -94,7 +110,9 @@ function follow(feed: Feed, detector: FrameDetector, awake?: WakeLockSentinel): 
     }
   })
   scanner.addEventListener(EventType.Error, ({ error }) => end?.(`Scanning failed: ${error instanceof Error ? error.message : error}`))
-  scanner.addEventListener(EventType.Stop, () => end?.('The camera stopped.'))
+  scanner.addEventListener(EventType.Stop, () => {
+    if (!finished) end?.('The camera stopped.')
+  })
   scanner.start(feed.source(30))
 }
 
@@ -108,6 +126,8 @@ start.addEventListener('click', async () => {
     const detector = await createDetector({ worker: true })
     // A phone that dims its screen also stops the camera. Not every browser can prevent it.
     const awake = await navigator.wakeLock?.request('screen').catch(() => undefined)
+    const { width, height } = feed.size()
+    view.style.setProperty('--ratio', String(width / height))
     view.replaceChildren(feed.element)
     view.scrollIntoView()
     follow(feed, detector, awake)

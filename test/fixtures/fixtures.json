@@ -7,6 +7,7 @@
 {"format":"ean_8","text":"00012348","gs1":false,"label":"EANX","rows":["A3468D32AD90AE48A"]},
 {"format":"upc_a","text":"036000291452","gs1":false,"label":"UPCA","rows":["A35EAF1A346AB674CD7276CA"]},
 {"format":"upc_a","text":"012345678905","gs1":false,"label":"UPCA","rows":["A34C937A8D8AA84491D394EA"]},
+{"format":"upc_a","text":"725272730706","gs1":false,"label":"UPCA","rows":["AEC9B126EC9AA242E513950A"]},
 {"format":"code_128","text":"Hello, World!","gs1":false,"label":"CODE128","rows":["D218A2C8650CA11EACE6CCE8D1EA4F65084D9B32863AC"]},
 {"format":"code_128","text":"1234567890","gs1":false,"label":"CODE128","rows":["D396722C716C29BDA7963AC"]},
 {"format":"code_128","text":"AB\tcd12345678ef","gs1":false,"label":"CODE128","rows":["D214622C7A28690B2135DEB391638B614BDD642C24E6C758"]},

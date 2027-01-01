@@ -10,6 +10,8 @@ const MAX_SHIFT = 100
 /** How far outside its time a card still counts, in ms: frames arrive late. Less than the gap between cards. */
 const EARLY = 50
 const LATE = 300
+/** From this long after a card appeared, in ms, frames must show it. The newest picture of a camera is a little old. */
+const SETTLED = 100
 
 /** A frame after the scanner examined it, by the phone's clock. */
 export interface Examined {
@@ -18,9 +20,18 @@ export interface Examined {
   barcodes: Pick<Barcode, 'format' | 'text' | 'cornerPoints'>[]
 }
 
+/** How a card was read, over all rounds. */
+export interface Reading {
+  /** In ms from appearing to read, one per round in which it was read. */
+  times: number[]
+  /** Frames that had the card in view, and those of them in which it was read. */
+  frames: number
+  read: number
+}
+
 export interface Run {
-  /** Per card, in ms from appearing to read, one per round in which it was read. */
-  times: number[][]
+  /** One per card. */
+  readings: Reading[]
   /** Median ms per frame. */
   duration: number
   fps: number
@@ -96,7 +107,7 @@ export class Recorder {
     return {
       phase: 'done',
       run: {
-        times: timesOf(during, offset),
+        readings: readingsOf(during, offset),
         duration: median(during.map(({ start, end }) => end - start)),
         fps: (during.length * 1000) / (CLOSING - first),
         sizes: [median(this.#opening.map(({ size }) => size)), median(this.#closing.map(({ size }) => size))],
@@ -110,15 +121,18 @@ function failed(reason: string): Progress {
   return { phase: 'failed', reason }
 }
 
-function timesOf(frames: Examined[], offset: number): number[][] {
-  const times: number[][] = CARDS.map(() => [])
+function readingsOf(frames: Examined[], offset: number): Reading[] {
+  const readings: Reading[] = CARDS.map(() => ({ times: [], frames: 0, read: 0 }))
   for (const { card, from, to } of SHOWINGS) {
     const { format, text } = CARDS[card]
-    const read = frames.find(({ start, barcodes }) => {
-      const time = start - offset
-      return time >= from - EARLY && time < to + LATE && barcodes.some((code) => code.format === format && code.text === text)
-    })
-    if (read) times[card].push(read.end - offset - from)
+    const reading = readings[card]
+    const between = (first: number, last: number) => frames.filter(({ start }) => start - offset >= first && start - offset < last)
+    const hasCard = ({ barcodes }: Examined) => barcodes.some((code) => code.format === format && code.text === text)
+    const soonest = between(from - EARLY, to + LATE).find(hasCard)
+    if (soonest) reading.times.push(soonest.end - offset - from)
+    const inView = between(from + SETTLED, to)
+    reading.frames += inView.length
+    reading.read += inView.filter(hasCard).length
   }
-  return times
+  return readings
 }
