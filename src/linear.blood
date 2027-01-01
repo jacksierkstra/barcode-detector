@@ -22,9 +22,6 @@ priv struct Read { format: u8, flags: u8, data: Vec<u8>, end: u64 }
 
 /// Pictures with a longer side than this are also read at half their size.
 const HALVE_ABOVE: i64 = 640
-/// The best match must beat the next by `1 / MARGIN` of a module (Code 128: counting widths and edges), or
-/// blur may have turned one digit into another that passes the checksum too.
-const MARGIN: i64 = 7
 /// Formats that may lack a checksum and so need the extra proof of ADR-0003.
 const UNCHECKED: u32 = CODE_39 | ITF | CODABAR
 /// How many lines must agree on a text with a checksum, and on one without.
@@ -128,7 +125,8 @@ priv fn read_at(w: [i64], i: u64, formats: u32) -> Option<Read> {
     if formats & CODE_128 != 0 { if read_code128(w, i) is .Some(hit) { return .Some(hit) } }
     if formats & CODE_39 != 0 { if read_code39(w, i) is .Some(hit) { return .Some(hit) } }
     if formats & ITF != 0 { if read_itf(w, i) is .Some(hit) { return .Some(hit) } }
-    if formats & CODABAR != 0 { return read_codabar(w, i) }
+    if formats & CODABAR != 0 { if read_codabar(w, i) is .Some(hit) { return .Some(hit) } }
+    if formats & CODE_93 != 0 { return read_code93(w, i) }
     .None
 }
 

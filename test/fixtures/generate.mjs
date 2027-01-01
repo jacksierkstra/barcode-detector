@@ -17,6 +17,7 @@ const cases = [
   ['itf', 'C25INTER', '1234567895'], ['itf', 'C25INTER', '001122'], ['itf', 'C25INTER', '5656565656'], ['itf', 'C25INTER', '34567890123456789012'],
   ['itf', 'ITF14', '09501101530003'], ['itf', 'ITF14', '15400141288763', '--box'],
   ['codabar', 'CODABAR', 'A123456789B'], ['codabar', 'CODABAR', 'C0-$D'], ['codabar', 'CODABAR', 'B98:7/6.5+4A'], ['codabar', 'CODABAR', 'D31117013206375C'],
+  ['code_93', 'CODE93', 'CODE 93-$/+%.'], ['code_93', 'CODE93', 'Code 93'], ['code_93', 'CODE93', '0123456789'], ['code_93', 'CODE93', 'a!~\t[?:@'], ['code_93', 'CODE93', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'],
   ['qr_code', 'QRCODE', '12345678'], ['qr_code', 'QRCODE', 'HELLO WORLD $%*+-./:'], ['qr_code', 'QRCODE', 'https://example.com/?q=barcode'],
   ['qr_code', 'QRCODE', 'https://jacksierkstra.github.io/barcode-detector/'],
   ['qr_code', 'QRCODE', 'Größe é'], ['qr_code', 'QRCODE', '日本語テキスト'], ['qr_code', 'QRCODE', 'Ünï – €uro 😀', '--eci=26'],

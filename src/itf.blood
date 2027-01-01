@@ -48,8 +48,7 @@ priv fn itf_pair(c: [i64], size: i64, mut data: Vec<u8>) -> bool {
 /// both ends also occur inside it: `Track.follow` tells what a slanted line reads from a part of it.
 priv fn read_itf(w: [i64], i: u64) -> Option<Read> {
     if i + 14 >= w.len() { return .None }
-    let size: i64 = 0
-    for k in i + 4..i + 14 { size += w[k] }
+    let size = total(w[i + 4..i + 14])
     // Nine modules when wide bars are three, so that blur may take one of the ten.
     let margin = size / 2
     if w[i - 1] < margin || !itf_starts(w, i, w[i + 4..i + 14]) { return .None }
@@ -57,8 +56,7 @@ priv fn read_itf(w: [i64], i: u64) -> Option<Read> {
     let at = i + 4
     while at + 13 < w.len() {
         let c = w[at..at + 10]
-        let sum: i64 = 0
-        for k in 0..10u64 { sum += c[k] }
+        let sum = total(c)
         if sum * 8 < size * 7 || sum * 8 > size * 9 || !itf_pair(c, sum, mut data) { return .None }
         size = sum
         at += 10

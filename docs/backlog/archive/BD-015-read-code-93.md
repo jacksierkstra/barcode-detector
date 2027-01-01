@@ -3,7 +3,7 @@ id: BD-015
 title: Read Code 93
 area: src
 priority: P2
-status: todo
+status: done
 depends_on: [BD-011]
 required_context: [src/AGENTS.md, docs/adr/0003-formats-without-a-checksum.md]
 optional_context: []
@@ -60,3 +60,20 @@ BD-011.
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+- `src/code93.blood` decodes, as id 9. Both check characters are verified and left out; two agreeing lines are enough, so it
+  is not in `UNCHECKED`. All shift pairs of full ASCII are decoded; a pair that means nothing rejects the symbol.
+- The matcher of Code 128 moved to `src/util.blood` as `closest`, with the number of modules as a parameter, because both
+  formats have six widths per character and decoders may not use each other. `total` replaces the loops that added up runs
+  in the other 1D decoders. Results for the older formats are the same as the old module's, corners included, on 1,152
+  detections, half of them with Code 93 requested.
+- All five fixtures, two with lower case, are read under the distortions that Code 128 handles.
+- `test/misread.test.mjs` reports no wrong text, nor did 168,000 more random blurred Code 93 symbols with other seeds.
+- **The recording is not read: it is too coarse.** "Nationwide Barcode" takes 334 modules, because 15 of its letters are shift
+  pairs. It is at most about 590 pixels wide, so a module is under 1.8 pixels. All 285 decoded frames from 27 s on, cropped to the
+  camera picture at 1, 2 and 3 times the size, and 1,264 strips of 700x120 from 29.7 to 31 s gave nothing, in this library
+  or in zbar 0.23.95. Both read the same text from a clean zint symbol. A rendered one is read here at 1.5 pixels per
+  module when sharp, but at 1.77 not with a blur of one pixel; at 2.5 it is. So there is no test with a crop.
+- Bench, milliseconds per 1280x720 frame with only this format: blank 1.58, clutter 2.30, a label 3.66. The four older 1D
+  formats in `DEFAULT_FORMATS` together take 1.61, 2.41 and 2.32 on the same frames.
+- The module went from 73,538 to 74,977 bytes (gzip 34,995 to 35,628).

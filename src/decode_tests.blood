@@ -54,6 +54,14 @@ test "Code 128 code sets, shift, FNC1 and FNC4" {
     assert out.len() == 4 && out[1] == 9 && out[2] == 'b' && out[3] == 0xE9
 }
 
+test "Code 93 shifts, and a shift without its letter" {
+    let out: Vec<u8> = []
+    // "A a", then a tab, "!", ":", "[" and "@".
+    assert code93_text([10, 38, 46, 10, 43, 18, 45, 10, 45, 35, 44, 20, 44, 31], mut out)
+    assert same_bytes(out, "A a\t!:[@")
+    for pair in [[46u64, 9], [46, 36], [45, 25], [10, 46]] { assert !code93_text(pair, mut out) }
+}
+
 /// The runs of a Code 39 symbol with wide bars of `wide` narrow ones.
 priv fn code39_runs(text: [u8], wide: i64, margin: i64) -> Vec<i64> {
     let out: Vec<i64> = [margin]

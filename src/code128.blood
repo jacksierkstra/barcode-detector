@@ -3,36 +3,6 @@ namespace barcode
 /// Six widths per Code 128 symbol: values 0-102, three starts, then stop without its last bar.
 const CODE128: str = "212222222122222221121223121322131222122213122312132212221213221312231212112232122132122231113222123122123221223211221132221231213212223112312131311222321122321221312212322112322211212123212321232121111323131123131321112313132113132311211313231113231311112133112331132131113123113321133121313121211331231131213113213311213131311123311321331121312113312311332111314111221411431111111224111422121124121421141122141221112214112412122114122411142112142211241211221114413111241112134111111242121142121241114212124112124211411212421112421211212141214121412121111143111341131141114113114311411113411311113141114131311141411131211412211214211232233111"
 
-/// The best of symbols `from..107` for six runs, or 999. Comparing edge-to-similar-edge distances as
-/// well as widths keeps uniformly fat or thin bars readable.
-priv fn code128_symbol(w: [i64], i: u64, from: u64) -> u64 {
-    let sum: i64 = 0
-    for k in 0..6u64 { sum += w[i + k] }
-    let table: [u8] = CODE128
-    let best: u64 = 999
-    let least = sum * 5
-    let second = least
-    for s in from..107 {
-        let miss: i64 = 0
-        let previous: i64 = 0
-        for k in 0..6u64 {
-            let off = w[i + k] * 11 - (table[s * 6 + k] - '0').to_i64() * sum
-            miss += off.abs()
-            if k > 0 { miss += (off + previous).abs() }
-            previous = off
-            if miss >= second { break }
-        }
-        if miss < least {
-            second = least
-            least = miss
-            best = s
-        } else if miss < second {
-            second = miss
-        }
-    }
-    if (second - least) * MARGIN < sum { 999 } else { best }
-}
-
 priv fn read_code128(w: [i64], i: u64) -> Option<Read> {
     let codes: Vec<u64> = []
     let .Some(end) = code128_codes(w, i, mut codes) else { return .None }
@@ -50,20 +20,18 @@ priv fn read_code128(w: [i64], i: u64) -> Option<Read> {
 
 /// Collects the symbols from start to check, between quiet zones. Returns the run after the last bar.
 priv fn code128_codes(w: [i64], i: u64, mut codes: Vec<u64>) -> Option<u64> {
-    let unit: i64 = 0
-    for k in 0..6u64 { unit += w[i + k] }
+    let unit = total(w[i..i + 6])
     // All three start symbols open with a two-module bar and a one-module space.
     if w[i] <= w[i + 1] || !quiet(w, i - 1, unit * 5 / 11) { return .None }
-    let start = code128_symbol(w, i, 103)
+    let start = closest(w, i, CODE128, 11, 103)
     if start > 105 { return .None }
     codes.push(start)
     let at = i + 6
     loop {
         if at + 7 >= w.len() { return .None }
-        let sum: i64 = 0
-        for k in 0..6u64 { sum += w[at + k] }
+        let sum = total(w[at..at + 6])
         if sum * 4 < unit * 3 || sum * 4 > unit * 5 { return .None }
-        let s = code128_symbol(w, at, 0)
+        let s = closest(w, at, CODE128, 11, 0)
         if s == 106 { break }
         if s > 102 { return .None }
         codes.push(s)

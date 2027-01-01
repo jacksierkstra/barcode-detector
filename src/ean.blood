@@ -74,8 +74,7 @@ priv fn ean_module3(w: [i64], i: u64, runs: u64, modules: i64, middle: u64) -> O
     let m3 = w[i] + w[i + 1] + w[i + 2]
     if !guard(w, i, 3, m3) || !quiet(w, i - 1, m3) || !quiet(w, i + runs, m3) { return .None }
     // Every module counts, so measure the whole symbol.
-    let sum: i64 = 0
-    for v in w[i..i + runs] { sum += v }
+    let sum = total(w[i..i + runs])
     let m = std.num.max(sum * 3 / modules, 1)
     if guard(w, i + middle, 5, m) && guard(w, i + runs - 3, 3, m) { .Some(m) } else { .None }
 }

@@ -26,6 +26,9 @@ const CODABAR = {
   ':': 0x45, '/': 0x51, '.': 0x54, '+': 0x15, A: 0x1a, B: 0x29, C: 0x0b, D: 0x0e,
 }
 
+/** Six widths per character: values 0-42, four shifts, start and stop. */
+const CODE_93 = '131112111213111312111411121113121212121311111114131211141111211113211212211311221112221211231111112113112212112311122112132111111123111222111321121122131121212112212211211122211221221121222111112122112221122121123111121131311112311211321111112131113121211131121221312111311121122211111141'.match(/\d{6}/g)
+
 /** Every 1D format at once: one may be misread as another. */
 const FORMATS = Object.values(BarcodeFormat).filter((format) => !['qr_code', 'data_matrix'].includes(format))
 const PER_BLUR = 400
@@ -69,6 +72,13 @@ const encoders = {
     const wide = 2 + int(5) / 4
     const widths = [...text].flatMap((c) => [1, ...Array.from({ length: 7 }, (_, i) => ((CODABAR[c] >> (6 - i)) & 1 ? wide : 1))])
     return { text, widths: widths.slice(1) }
+  },
+  code_93(int) {
+    const characters = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%abcdefghijklmnopqrstuvwxyz'
+    const picks = Array.from({ length: 2 + int(10) }, () => int(characters.length))
+    const values = picks.flatMap((v) => (v < 43 ? [v] : [46, v - 33]))
+    for (const most of [20, 15]) values.push(values.toReversed().reduce((sum, v, i) => sum + v * ((i % most) + 1), 0) % 47)
+    return { text: picks.map((v) => characters[v]).join(''), widths: [47, ...values, 47].map((v) => CODE_93[v]).join('') + '1' }
   },
 }
 

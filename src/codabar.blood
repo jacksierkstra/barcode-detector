@@ -10,13 +10,6 @@ const CODABAR_LEAST: u64 = 5
 /// Wide and narrow must differ by this part of a character.
 const CODABAR_MARGIN: i64 = 48
 
-/// How wide the seven runs from run `i` are together.
-priv fn codabar_size(w: [i64], i: u64) -> i64 {
-    let sum: i64 = 0
-    for k in i..i + 7 { sum += w[k] }
-    sum
-}
-
 /// The character whose seven runs, `size` wide together, start at run `i`, or 0. Printers differ in their widths and
 /// blur changes bars and spaces differently, so bars are only compared with bars and spaces with spaces.
 priv fn codabar_char(w: [i64], i: u64, size: i64) -> u8 {
@@ -41,14 +34,14 @@ priv fn codabar_char(w: [i64], i: u64, size: i64) -> u8 {
 /// Reads from one of the letters A to D to the next. The symbol has no checksum.
 priv fn read_codabar(w: [i64], i: u64) -> Option<Read> {
     if i + 7 >= w.len() { return .None }
-    let size = codabar_size(w, i)
+    let size = total(w[i..i + 7])
     // Nine modules when wide bars are three, so that blur may take one of the ten.
     let margin = size * 7 / 10
     if w[i - 1] < margin { return .None }
     let data: Vec<u8> = []
     let at = i
     while at + 7 < w.len() {
-        let sum = codabar_size(w, at)
+        let sum = total(w[at..at + 7])
         // Characters have two or three wide runs, so their sizes differ.
         if sum * 4 < size * 3 || sum * 3 > size * 4 { return .None }
         let c = codabar_char(w, at, sum)

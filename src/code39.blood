@@ -37,16 +37,14 @@ priv fn code39_char(w: [i64], i: u64, size: i64) -> u8 {
 /// Reads from `*` to `*`. The symbol has no checksum that can be told from its text.
 priv fn read_code39(w: [i64], i: u64) -> Option<Read> {
     if i + 9 >= w.len() { return .None }
-    let size: i64 = 0
-    for k in i..i + 9 { size += w[k] }
+    let size = total(w[i..i + 9])
     // Nine modules when wide bars are three, so that blur may take one of the ten.
     let margin = size * 3 / 5
     if w[i - 1] < margin || code39_char(w, i, size) != '*' { return .None }
     let data: Vec<u8> = []
     let at = i + 10
     while at + 9 < w.len() {
-        let sum: i64 = 0
-        for k in at..at + 9 { sum += w[k] }
+        let sum = total(w[at..at + 9])
         if sum * 8 < size * 7 || sum * 8 > size * 9 || w[at - 1] * 3 > size { return .None }
         size = sum
         let c = code39_char(w, at, sum)
