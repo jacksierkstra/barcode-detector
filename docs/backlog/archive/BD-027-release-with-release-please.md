@@ -3,7 +3,7 @@ id: BD-027
 title: Release to npm with release-please
 area: release
 priority: P2
-status: in_progress
+status: done
 depends_on: [BD-007]
 required_context: [docs/backlog/archive/BD-007-publish-to-npm.md]
 optional_context: []
@@ -52,3 +52,12 @@ The owner merges the release pull request.
 - `npm view @jacksierkstra/barcode-detector version`
 
 ## Decision/Outcome
+
+Delivered 2027-01-02. release-please opened pull request 5, the owner merged it, and `publish.yml` published 0.3.0 from its tag.
+It installs in an empty project and reads a barcode.
+
+- release-please and publishing are one workflow: npm trusts `publish.yml` by name, and a tag made with the workflow's own token
+  starts no other workflow. Pushing a tag by hand no longer publishes.
+- A marker comment in `package.blood` lets release-please change the version there.
+- "Allow GitHub Actions to create and approve pull requests" is on for this repository. The default token stays read-only.
+- npm shows a new version some minutes after the workflow is done: here about four.
