@@ -45,10 +45,11 @@ files you will change, and the verification command.
 | `scripts/maintainability/baseline.json` | `node scripts/maintainability/ratchet.mjs --shrink` (only removes entries) |
 | `package-lock.json` | `npm install` |
 | `test/fixtures/fixtures.json` | `node test/fixtures/generate.mjs` (needs `zint`, so no check compares it) |
+| `CHANGELOG.md`, `.release-please-manifest.json`, the version in `package.json`, `package-lock.json` and `package.blood` | the release pull request of release-please (README, Release) |
 
 ## Git
 Commit directly on `main`. Never create a branch unless explicitly told to. Commit only when asked;
-push only when asked.
+push only when asked. The commit type (`feat`, `fix`, `perf`, `!`) decides the next version and is in the changelog.
 
 ## Verification
 ```

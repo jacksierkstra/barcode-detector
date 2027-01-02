@@ -1,6 +1,6 @@
 Package {
     name: "barcode"
-    version: "0.2.2"
+    version: "0.2.2" // x-release-please-version
     toolchain: "0.0.25"
     caps: []
     ffi: Ffi { symbols: ["bd_*"] }

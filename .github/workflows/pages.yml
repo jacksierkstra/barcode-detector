@@ -1,5 +1,5 @@
 # Tests the library, then builds the demo page and puts it on GitHub Pages.
-name: Demo page
+name: CI and demo page
 on:
   push:
     branches: [main]

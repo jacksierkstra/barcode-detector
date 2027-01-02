@@ -1,5 +1,10 @@
 # barcode-detector
 
+[![CI and demo page](https://github.com/jacksierkstra/barcode-detector/actions/workflows/pages.yml/badge.svg)](https://github.com/jacksierkstra/barcode-detector/actions/workflows/pages.yml)
+[![Release](https://github.com/jacksierkstra/barcode-detector/actions/workflows/publish.yml/badge.svg)](https://github.com/jacksierkstra/barcode-detector/actions/workflows/publish.yml)
+[![npm](https://img.shields.io/npm/v/@jacksierkstra/barcode-detector)](https://www.npmjs.com/package/@jacksierkstra/barcode-detector)
+[![License](https://img.shields.io/github/license/jacksierkstra/barcode-detector)](LICENSE)
+
 A small barcode reader written in [Blood](https://github.com/anomalyco/blood) and compiled to
 WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 78 KB
 (37 KB gzipped) with no imports and no SIMD; the compiled TypeScript adds 9 KB gzipped. No dependencies.
@@ -187,13 +192,10 @@ in `package.blood`.
 
 ## Release
 
-Set the version in `package.json` (`npm version <version> --no-git-tag-version`) and `package.blood`, commit, then push a tag:
-
-```sh
-git tag v<version> && git push origin main v<version>
-```
-
-`.github/workflows/publish.yml` tests that commit and publishes it to npm.
+[release-please](https://github.com/googleapis/release-please) keeps a pull request open with the next version and its changelog,
+made from the commits on `main`: `fix` and `perf` raise the patch version, `feat` the minor version, and a `!` marks a breaking
+change, which also raises the minor version until 1.0. Merging it is the release: `.github/workflows/publish.yml` tags the commit,
+tests it and publishes it to npm.
 
 ## License
 

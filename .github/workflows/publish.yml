@@ -1,23 +1,44 @@
-# Tests the library and publishes it to npm when a version tag is pushed. npm trusts this file by name
-# (trusted publishing), so there is no token; renaming it breaks publishing.
-name: Publish to npm
+# Keeps a release pull request open with the next version and its changelog. Merging it tags the release, tests it and
+# publishes it to npm. npm trusts this file by name (trusted publishing), so there is no token; renaming it breaks
+# publishing. A tag made with the workflow's own token starts no other workflow, so all of it is in this one.
+name: Release
 on:
   push:
-    tags: ['v*']
+    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
+  release-please:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write # for the labels of the pull request
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      # Reads release-please-config.json and .release-please-manifest.json.
+      - id: release
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+
   build:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
           persist-credentials: false
       - name: Check that the tag is the package version
-        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version package.json)"
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: test "$TAG" = "v$(jq -r .version package.json)"
       - uses: ./.github/actions/verify
       - run: npm pack
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
