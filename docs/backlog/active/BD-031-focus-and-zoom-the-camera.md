@@ -28,7 +28,14 @@ known text to the grey values:
 - Coming closer adds more blur than pixels. The code must get larger while the phone stays where it can focus.
 - `CAMERA` in `demo/camera.ts` asks only for the rear camera and 1920×1080, not for a focus mode or a zoom.
 
-Not known: whether the camera already focuses continuously, which zoom it offers, and whether that zoom adds detail.
+Three photos of the same box with the phone's own camera app, also only on the owner's computer, are sharp: main lens (5.4 mm, f/1.8),
+no zoom, 3000×4000. We read the Code 128 in all three, and in the two closer ones also when shrunk to 810×1080, at 1.3 and 2
+pixels per module. The box fills 36% and 57% of the width of those two. In the middle and near screenshots it fills about 45% and 62%,
+if the browser's 9:16 picture is cut from the same 3:4 one. So at about the distance where the browser's picture is blurred, the
+phone can focus. **The browser's focus is the first suspect**, before zoom or resolution.
+
+Not known: whether the browser uses the same lens and which focus mode, whether it was still focusing (the screenshots were taken within
+6 seconds, while the phone moved), which zoom it offers, and whether that zoom adds detail.
 
 The owner chose a helper in the library, and for the demo a zoom of 2 at the start plus a control.
 
@@ -36,7 +43,7 @@ The owner chose a helper in the library, and for the demo a zoom of 2 at the sta
 
 - `touches_harness` is set for additions to the browser and demo tests. No existing condition may get weaker.
 - Measure on the phone first: what `getCapabilities()` and `getSettings()` of the track say about `focusMode`, `focusDistance`, `zoom`
-  and size. Then scan the same label at zoom 1, at zoom 1 with continuous focus, at zoom 2, and at zoom 1 in 3840×2160. Choose from
+  and size, and which camera it is. Then hold the phone still for some seconds at each distance, and scan the same label at zoom 1, at zoom 1 with continuous focus, at zoom 2, and at zoom 1 in 3840×2160. Choose from
   those results.
 - The helper works on a camera that the caller opened. The library still never opens or stops one.
 - A browser or camera without control of focus or zoom keeps working as now, without an error.
@@ -72,7 +79,8 @@ The owner chose a helper in the library, and for the demo a zoom of 2 at the sta
 ## Risks
 
 - Zoom may only enlarge pixels, without more detail. The alternative is a higher resolution, with four times the pixels to examine.
-- The camera may already focus continuously, with the label too close for its lens. Then only zoom or resolution helps.
+- The camera may already focus continuously, and still choose the carpet or focus too slowly. Then a focus mode changes nothing, and
+  zoom, resolution or another way to focus must help.
 - Zoom 2 halves the width of the view, so large codes need more distance.
 
 ## Dependencies

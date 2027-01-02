@@ -26,6 +26,10 @@ Found by repeating the steps of `Luma.edges` (`src/runs.blood`) and `closest` (`
   of 9, before `MARGIN` is applied. Dropping the rule of a third of the last swing changes nothing.
 - **Blur and size alone do not explain it.** We read 20 of 20 generated codes with the same text, size and blur, with light grain.
 
+- **Small bars are fine when sharp.** In photos of the same label with the phone's camera app, shrunk to several sizes, we read it down
+  to 1.3 pixels per module. zxing-cpp misses two of those that we read, and reads none that we miss. Those photos are sharper than the
+  browser's video, so they do not stand in for a camera frame.
+
 Not known: what else differs in the screenshot (uneven print, sharpening by the phone, scaling, JPEG), and whether the camera's own
 frame has the same problem.
 
@@ -65,7 +69,7 @@ frame has the same problem.
 ## Risks
 
 - Finding fainter edges also finds more in grain and text, which costs time and gives more chances for a misread.
-- With the zoom of BD-031 this case may become rare on phones that support it. It stays useful for other cameras and for pictures.
+- With the focus and zoom of BD-031 this case may become rare on phones that support it. It stays useful for other cameras and for pictures.
 
 ## Dependencies
 
