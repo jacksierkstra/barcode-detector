@@ -3,7 +3,7 @@ id: BD-030
 title: Read the QR Code in the phone photo
 area: src
 priority: P2
-status: todo
+status: done
 depends_on: []
 required_context: [docs/research/comparison-with-zxing-cpp.md]
 optional_context: [docs/backlog/archive/BD-010-read-the-data-matrix-in-the-phone-photo.md]
@@ -52,3 +52,14 @@ None. BD-028 may have the same cause.
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+Delivered 2027-01-02. `phonePhoto` gives all six of its codes with `DEFAULT_FORMATS`; `test/api.test.mjs` checks that.
+
+- **Cause:** a line is drawn directly around the code. It thickens the outer side of the finders' rings. For one finder that side was 8 pixels
+  where 5.1 was expected, just over the slack of half a module, so `cross_section` in `src/qr.blood` refused it. The threshold is
+  fine, so this is not the cause of BD-028.
+- **Fix:** if the widths are no finder, `finder_size` tries again with the thicker outer side as thin as the other one.
+- 312 pictures of turned codes with a line of 3 pixels around them, at 5 pixels per module: 304 read instead of 183. Thinner
+  lines gave no trouble before either. With 4 pixels only 19 are read: `is_finder` then refuses the rows too, which was left as it is.
+- Generated frames, set 1: 250 of 384 read instead of 249 (QR Code, shadow edge), no misreads. No row reads fewer.
+- `npm run bench` shows no difference in time. The module grew from 78,600 to 78,699 bytes (gzip 37,054 to 37,094).

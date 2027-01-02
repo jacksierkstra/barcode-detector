@@ -64,6 +64,15 @@ priv fn is_finder(w: [i64], i: u64) -> bool {
     true
 }
 
+/// The size of the finder pattern with these widths, if it is one. A line drawn around the code makes the ring
+/// thicker, but only on its outer side, so that side may count as no thicker than the other.
+priv fn finder_size(w: [i64; 5]) -> Option<i64> {
+    if is_finder(w, 0) { return .Some(total(w)) }
+    let thin = std.num.min(w[0], w[4])
+    let even = [thin, w[1], w[2], w[3], thin]
+    if is_finder(even, 0) { .Some(total(even)) } else { .None }
+}
+
 /// Measures the finder pattern through (x, y) along one axis: its centre on that axis and its size.
 priv fn cross_section(b: Bitmap, x: i64, y: i64, dx: i64, dy: i64, limit: i64) -> Option<Point> {
     if !b.dark(x, y) { return .None }
@@ -85,12 +94,11 @@ priv fn cross_section(b: Bitmap, x: i64, y: i64, dx: i64, dy: i64, limit: i64) -
         if k != 0 && k != 4 { return .None }
         reach[side] = d
     }
-    if !is_finder(w, 0) { return .None }
+    let .Some(total) = finder_size(w) else { return .None }
     // The middle of the inner square is steadier than that of the whole pattern.
     let from = reach[0] - w[0] - w[1]
     let to = reach[1] - w[4] - w[3]
     let start = if dx == 1 { x } else { y }
-    let total = w[0] + w[1] + w[2] + w[3] + w[4]
     .Some(Point { x: start.to_f64() + (to - from + 1).to_f64() / 2.0, y: total.to_f64() })
 }
 

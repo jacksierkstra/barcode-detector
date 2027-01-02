@@ -64,6 +64,11 @@ test('a Data Matrix slightly out of focus, whatever the corners of its solid L l
   }
 })
 
+test('all six labels in a photo of a screen, where a line around the QR Code thickens its finders', async () => {
+  const expected = ['code_128 Hello, World!', 'data_matrix Hello', 'ean_13 4006381333931', 'ean_8 96385074', 'qr_code https://jacksierkstra.github.io/barcode-detector/', 'upc_a 036000291452']
+  assert.deepEqual(texts(await detector.detect(phonePhoto)), expected)
+})
+
 for (const [format, file, text] of [['code_39', 'phone-code-39', '123456789'], ['itf', 'phone-itf', '1234567895'], ['codabar', 'phone-codabar', 'A123456789B'], ['code_11', 'phone-code-11', '1234567']]) {
   test(`${format}, filmed from a screen`, async () => {
     const data = new Uint8Array(gunzipSync(readFileSync(new URL(`./fixtures/${file}.grey.gz`, import.meta.url))))
