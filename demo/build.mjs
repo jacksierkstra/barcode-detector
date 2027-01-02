@@ -12,7 +12,7 @@ if (!existsSync(at('dist/barcode.wasm')) || !existsSync(at('dist/index.js'))) th
 
 rmSync(at('site'), { recursive: true, force: true })
 execFileSync(process.execPath, [at('node_modules/typescript/bin/tsc'), '-p', at('demo')], { stdio: 'inherit' })
-for (const file of ['index.html', 'benchmark.html', 'scan.html', 'style.css']) cpSync(at(`demo/${file}`), at(`site/${file}`))
+for (const file of ['index.html', 'benchmark.html', 'scan.html', 'frames.html', 'style.css']) cpSync(at(`demo/${file}`), at(`site/${file}`))
 // The worker and the wasm file have to stay next to index.js.
 cpSync(at('dist'), at('site/lib'), { recursive: true, filter: (path) => !path.endsWith('.d.ts') })
 

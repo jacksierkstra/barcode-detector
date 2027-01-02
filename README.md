@@ -123,12 +123,19 @@ Blood records before each trap; `make KEEP_TRAPS=1` keeps it, for debugging.
 
 ## Benchmark your phone
 
-Open [the benchmark page](https://jacksierkstra.github.io/barcode-detector/benchmark.html) on a computer and scan its code
-with a phone. The computer shows a chart with barcodes of several sizes, a faint one and a turned one. Move the phone slowly
-closer and further away; after about 15 seconds it reports the smallest size it read of 1D, QR and Data Matrix codes, in
-camera pixels per module, and the time per frame. You can submit the results as a GitHub issue.
+Two pages measure different things. Both can submit the results as a GitHub issue.
 
-Compare results of the same chart version only. `demo/chart.ts` defines the chart.
+| Page | Measures | Needs |
+|---|---|---|
+| [Generated frames](https://jacksierkstra.github.io/barcode-detector/frames.html) | Which codes are read in bad light, blur, glare, at an angle and so on, misreads, and the decoding time | Only the phone, with WebGL 2, for about a minute |
+| [Chart](https://jacksierkstra.github.io/barcode-detector/benchmark.html) | The smallest code that the camera and the detector read together, and the time per camera frame | A computer that shows the chart |
+
+**Generated frames:** the graphics chip draws the same 400 frames every time. Compare results of the same set (`demo/frame-set.ts`)
+only. The results have a hash of all pixels: if it differs too, the chips rounded differently, which can change a frame at the
+edge of readable. Times leave out getting pixels from a camera. `node test/frames-browser.mjs` does the same on a computer.
+
+**Chart:** move the phone slowly closer and further away; after about 15 seconds it reports the smallest size it read of 1D, QR
+and Data Matrix codes, in camera pixels per module. Compare results of the same chart version (`demo/chart.ts`) only.
 
 ## Limits
 

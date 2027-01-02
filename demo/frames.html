@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmark this device: barcode-detector</title>
+<meta name="description" content="Generates barcodes in different light, surroundings and poses, and measures how many this device reads and how fast.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23fff' d='M0 0h16v16H0z'/%3E%3Cpath d='M2 3h2v10H2zM5 3h1v10H5zM8 3h3v10H8zM13 3h1v10h-1z'/%3E%3Cpath fill='%23e10600' d='M0 7.5h16v1H0z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{ "imports": { "@jacksierkstra/barcode-detector": "./lib/index.js" } }</script>
+<script type="module" src="./frames.js"></script>
+</head>
+<body>
+<header>
+  <h1>Benchmark</h1>
+  <p>This device draws barcodes in different light, surroundings and poses, each harder than the one before, and reads them. It needs no camera. Keep this page open until the results appear.</p>
+  <p><a href="./">Back to the demo</a> · <a href="./benchmark.html">Benchmark a phone's camera</a></p>
+</header>
+
+<noscript><p class="notice">The benchmark needs JavaScript.</p></noscript>
+
+<main>
+<div class="frame"><div id="view"><canvas id="picture" role="img" aria-label="The frame that is being read"></canvas></div></div>
+<progress id="progress" max="1" value="0" aria-label="How far the run is" hidden></progress>
+<div class="under"><p id="status" role="status"></p><button type="button" id="start" disabled>Start</button></div>
+
+<section id="results-panel" aria-labelledby="results-title" hidden>
+  <h2 id="results-title">Your results</h2>
+  <ul id="summary"></ul>
+  <p>Every condition gets harder in six steps, and the last ones are meant to be unreadable. "Steps read" counts the steps up to the first miss. Choose a condition to see its frames.</p>
+  <div class="readings-table"><table id="readings"></table></div>
+  <div id="shown" aria-live="polite"></div>
+  <div id="share"></div>
+</section>
+<p class="hint">Everything runs in this page. Compare results of the same set of frames only. If the pixels differ too, the graphics chips rounded differently, and a frame at the edge of readable can go either way.</p>
+</main>
+</body>
+</html>

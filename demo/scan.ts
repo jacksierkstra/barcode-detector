@@ -3,9 +3,10 @@ import { createDetector, EventType, Scanner, type FrameDetector } from '@jacksie
 import { cameraMessage, openCamera } from './camera.ts'
 import { costOf } from './cost.ts'
 import { loadData } from './data.ts'
-import { byId, copyButton, element } from './dom.ts'
+import { byId } from './dom.ts'
 import type { Feed } from './feed.ts'
-import { bodyOf, COLUMNS, issueUrl, rowsOf, smallestLines, speedLine, titleOf, type Setup } from './issue.ts'
+import { bodyOf, COLUMNS, rowsOf, smallestLines, speedLine, titleOf, type Setup } from './issue.ts'
+import { modelOf, rowOf, showResults } from './report.ts'
 import { Recorder, type Progress, type Run } from './score.ts'
 
 const { benchmark } = await loadData()
@@ -14,22 +15,11 @@ const status = byId('status', HTMLElement)
 const start = byId('start', HTMLButtonElement)
 const progress = byId('progress', HTMLProgressElement)
 const results = byId('results-panel', HTMLElement)
-const smallest = byId('smallest', HTMLElement)
 const table = byId('readings', HTMLTableElement)
 const speed = byId('speed-line', HTMLElement)
-const text = byId('issue-text', HTMLElement)
-const link = byId('issue', HTMLAnchorElement)
-byId('issue-code', HTMLElement).append(copyButton(() => text.textContent ?? ''))
 
 /** Ends the run that is going on. */
 let end: ((message: string) => void) | undefined
-
-/** Only some browsers tell the model; the visitor can fill it in. */
-async function modelOf(): Promise<string> {
-  const { userAgentData } = navigator as Navigator & { userAgentData?: { getHighEntropyValues(hints: string[]): Promise<{ model?: string }> } }
-  const values = await userAgentData?.getHighEntropyValues(['model']).catch(() => undefined)
-  return values?.model ?? ''
-}
 
 function cameraOf(feed: Feed): Setup['camera'] {
   const source = feed.element instanceof HTMLVideoElement ? feed.element.srcObject : null
@@ -44,23 +34,12 @@ const MESSAGES: Record<Exclude<Progress['phase'], 'done'>, string> = {
   good: 'Good. Move slowly closer and further away until the bar is full.',
 }
 
-function rowOf(tag: 'th' | 'td', cells: string[]): HTMLElement {
-  const row = element('tr')
-  row.append(...cells.map((textContent) => element(tag, { textContent })))
-  return row
-}
-
 async function report(run: Run, { camera, cost }: Pick<Setup, 'camera' | 'cost'>): Promise<void> {
   const { version, commit } = benchmark
-  const title = titleOf(run)
   const body = bodyOf(run, { version, commit, camera, cost, model: await modelOf(), browser: navigator.userAgent })
-  smallest.replaceChildren(...smallestLines(run).map((textContent) => element('li', { textContent })))
   table.replaceChildren(rowOf('th', COLUMNS), ...rowsOf(run).map((cells) => rowOf('td', cells)))
   speed.textContent = `${speedLine(run, cost)}.`
-  text.textContent = body
-  link.href = issueUrl(title, body)
-  results.hidden = false
-  results.scrollIntoView()
+  showResults(smallestLines(run), titleOf(run), body)
 }
 
 function follow(feed: Feed, detector: FrameDetector, awake?: WakeLockSentinel): void {

@@ -62,7 +62,7 @@ export function modules({ rows, format }: SymbolData): Modules {
 }
 
 /** Solves the homography that takes the unit square to `quad` and returns its inverse, row by row. */
-function toUnit([p0, p1, p2, p3]: Point[]): number[] {
+export function toUnit([p0, p1, p2, p3]: Point[]): number[] {
   const dx1 = p1.x - p2.x, dx2 = p3.x - p2.x, sx = p0.x - p1.x + p2.x - p3.x
   const dy1 = p1.y - p2.y, dy2 = p3.y - p2.y, sy = p0.y - p1.y + p2.y - p3.y
   const den = dx1 * dy2 - dx2 * dy1
@@ -73,7 +73,7 @@ function toUnit([p0, p1, p2, p3]: Point[]): number[] {
 }
 
 /** Where the corners of a symbol of `w` by `h` pixels end up, around the origin. */
-function cornersOf(w: number, h: number, { angle = 0, tilt = 0, mirror = false }: Distortion): Point[] {
+export function cornersOf(w: number, h: number, { angle = 0, tilt = 0, mirror = false }: Distortion): Point[] {
   const turn = (angle * Math.PI) / 180, cos = Math.cos(turn), sin = Math.sin(turn)
   return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2 - tilt * w, h / 2 - tilt * h * 0.5], [-w / 2 + tilt * w * 0.5, h / 2]]
     .map(([x, y]) => ({ x: (mirror ? -1 : 1) * (x * cos - y * sin), y: x * sin + y * cos }))

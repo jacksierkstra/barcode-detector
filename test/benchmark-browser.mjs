@@ -57,7 +57,7 @@ async function visit() {
     await until('the results', 40, () => !$('#results-panel').hidden)
   })
   await check('the real sizes were found', () => {
-    const lines = [...document.querySelectorAll('#smallest li')].map((line) => line.textContent)
+    const lines = [...document.querySelectorAll('#summary li')].map((line) => line.textContent)
     const isRight = ([kind, size]) => lines.some((line) => line.startsWith(`${kind}: `) && Math.abs(parseFloat(line.slice(kind.length + 2)) / size - 1) < 0.05)
     if (lines.length !== 3 || !Object.entries(LIMITS).every(isRight)) throw new Error(JSON.stringify(lines))
   })

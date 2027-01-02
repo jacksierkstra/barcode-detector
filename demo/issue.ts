@@ -58,7 +58,10 @@ export function titleOf(run: Run): string {
   return `Benchmark chart ${VERSION}: ${sizes.join(', ')} pixels per module, ${Math.round(run.duration)} ms per frame`
 }
 
-const line = (cells: string[]) => `| ${cells.join(' | ')} |`
+/** A table in Markdown, as lines. */
+export function markdownTable(columns: string[], rows: string[][]): string[] {
+  return [columns, columns.map(() => '---'), ...rows].map((cells) => `| ${cells.join(' | ')} |`)
+}
 
 /** The issue in Markdown. */
 export function bodyOf(run: Run, { version, commit, model, browser, camera, cost }: Setup): string {
@@ -71,9 +74,7 @@ export function bodyOf(run: Run, { version, commit, model, browser, camera, cost
     '',
     ...smallestLines(run).map((text) => `- ${text}`),
     '',
-    line(COLUMNS),
-    line(COLUMNS.map(() => '---')),
-    ...rowsOf(run).map(line),
+    ...markdownTable(COLUMNS, rowsOf(run)),
     '',
     `- Chart ${VERSION}, library ${version}, commit ${commit.slice(0, 7)}`,
     `- Detector: ${speedLine(run, cost)}`,

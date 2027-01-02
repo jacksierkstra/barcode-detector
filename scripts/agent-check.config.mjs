@@ -26,7 +26,7 @@ export const CHECKS = {
     cmds: () => [
       ["npm", ["run", "build"]],
       ["npx", ["--no", "--", "tsc", "-p", "test"]],
-      [node, ["--test", "test/api.test.mjs", "test/scanner.test.mjs", "test/decode.test.mjs", "test/misread.test.mjs", "test/benchmark.test.mjs"]],
+      [node, ["--test", "test/api.test.mjs", "test/scanner.test.mjs", "test/decode.test.mjs", "test/misread.test.mjs", "test/benchmark.test.mjs", "test/frames.test.mjs"]],
     ],
   },
   // Compiles the page against the declarations in dist/, so it needs a fresh build too.
