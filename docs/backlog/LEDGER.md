@@ -37,5 +37,5 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | BD-031 | Open the rear camera that can focus | done | P1 |
 | BD-032 | Read the Code 128 in the phone frame | done | P2 |
 | BD-033 | Search grainy pictures for QR Codes faster | done | P1 |
-| BD-034 | Read Data Matrix codes in perspective | todo | P2 |
+| BD-034 | Read Data Matrix codes in perspective | done | P2 |
 | BD-035 | Read Data Matrix codes across a shadow edge | todo | P2 |

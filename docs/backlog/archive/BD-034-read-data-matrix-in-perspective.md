@@ -3,7 +3,7 @@ id: BD-034
 title: Read Data Matrix codes in perspective
 area: src
 priority: P2
-status: todo
+status: done
 depends_on: []
 required_context: [docs/research/comparison-with-zxing-cpp.md]
 optional_context: []
@@ -65,3 +65,21 @@ None.
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+**Cause.** `opposite` took the outermost ink in a box of 1.2 by 1.2 lengths and dropped every blob that reached outside it. From
+step 3 on those are the modules next to the far corner, so the tangents rested on ink inside the symbol, at 0.79 lengths instead
+of 1.30. Higher limits fail because the white border is only 3 modules, a quarter of a length: print beyond it is then the outermost ink.
+
+**Fix.** `slope_of` turns a line around the end of each solid side, from the inside out, and stops at the first line clear of ink.
+It needs no limit on how far the corner lies, and stops before it meets other print. It replaces the search through the spans.
+The second try is the same corner with both lines turned back by 1.5 pixels; it replaces the guess that the symbol is a parallelogram.
+
+- Data Matrix in perspective: 8 of 12 (steps 1 to 4), was 4. The other Data Matrix rows are unchanged; no misreads.
+- `npm run bench`, best of three runs: at most 2.5% more time in any cell. The module is 0.7 KB smaller.
+- 44 symbols at 5 angles, 5 tilts and 8 kinds of picture: 8340 of 8800 read, was 5146, no misreads. The old code lost most
+  tilted codes in grain or near other print. 30 pictures that it read are lost.
+
+**Surprises.** The line skips the first seventh of the side: a corner that is 1.5 pixels off still touches the end of the solid L,
+and the slope then overshoots by modules. It has 67 probes, not the 41 of `is_solid`, which fell in step with the dots of an 88x88
+symbol. A third corner to try costs 6 to 25% more time in cluttered frames, so keep it at two. A `tune` that settles in the middle
+of equally good places read slightly more in the wide test; left out, because nothing here needs it.

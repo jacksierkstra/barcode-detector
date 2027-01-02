@@ -81,6 +81,15 @@ test('large modules in dim light, where grain breaks up the finders and the soli
   }
 })
 
+test('a Data Matrix in strong perspective, where the corner opposite the solid L lies far out', async () => {
+  const [symbol, scale] = large[1]
+  for (const tilt of [0.16, 0.24]) for (const angle of [2, 140, 275]) {
+    const label = render(symbol, { scale, angle, tilt, blur: 1, noise: 4, dark: 50, light: 220 })
+    const scene = clutter(label.width + 200, label.height + 200, label)
+    assert.deepEqual(texts(await detector.detect(scene, { formats: ['data_matrix'] })), ['data_matrix Hello'], `tilt ${tilt}, ${angle} degrees`)
+  }
+})
+
 test('all six labels in a photo of a screen, where a line around the QR Code thickens its finders', async () => {
   const expected = ['code_128 Hello, World!', 'data_matrix Hello', 'ean_13 4006381333931', 'ean_8 96385074', 'qr_code https://jacksierkstra.github.io/barcode-detector/', 'upc_a 036000291452']
   assert.deepEqual(texts(await detector.detect(phonePhoto)), expected)
