@@ -48,12 +48,12 @@ camera pixels per module each code has, so the distance may change during a run.
 
 - Every code is read from the chart itself, without a camera.
 - A run in Chromium, with a chart that moves closer and further away as the camera, finds the real sizes.
-- On a real phone, four runs at different distances agree within 15% on the smallest size of each kind.
 
 ## Out of Scope
 
 - Comparing with results of the film.
 - Recording frames and replaying them.
+- Runs on a real phone: BD-024.
 
 ## Risks
 
@@ -61,7 +61,7 @@ camera pixels per module each code has, so the distance may change during a run.
 
 ## Dependencies
 
-BD-021, or 1D has no result. The last acceptance criterion needs the owner's phone.
+BD-021, or 1D has no result.
 
 ## Verification
 

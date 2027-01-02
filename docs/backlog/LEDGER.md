@@ -27,3 +27,4 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | BD-021 | Read EAN and UPC codes whose bars look too thin | done | P1 |
 | BD-022 | Replace the benchmark film with a still chart | todo | P2 |
 | BD-023 | Look closer where a 1D code was almost read | done | P1 |
+| BD-024 | Check the still chart on a real phone | todo | P2 |
