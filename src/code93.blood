@@ -20,6 +20,7 @@ priv fn read_code93(w: [i64], i: u64) -> Option<Read> {
 }
 
 /// Collects the values between start and stop, between quiet zones. Returns the run after the last bar.
+/// Each is measured against the one before it, as in Code 128.
 priv fn code93_values(w: [i64], i: u64, mut values: Vec<u64>) -> Option<u64> {
     if i + 6 >= w.len() { return .None }
     let unit = total(w[i..i + 6])
@@ -29,12 +30,13 @@ priv fn code93_values(w: [i64], i: u64, mut values: Vec<u64>) -> Option<u64> {
     let at = i + 6
     while at + 7 < w.len() {
         let sum = total(w[at..at + 6])
-        if sum * 4 < unit * 3 || sum * 4 > unit * 5 { return .None }
+        if sum * 6 < unit * 5 || sum * 6 > unit * 7 { return .None }
         let value = closest(w, at, CODE93, CODE93_MODULES, 0)
         at += 6
         if value == CODE93_STOP { return if quiet(w, at + 1, unit * 5 / 9) { .Some(at + 1) } else { .None } }
         if value > CODE93_STOP { return .None }
         values.push(value)
+        unit = sum
     }
     .None
 }

@@ -18,7 +18,8 @@ priv fn read_code128(w: [i64], i: u64) -> Option<Read> {
     .Some(Read { format: ID_CODE_128, flags, data, end })
 }
 
-/// Collects the symbols from start to check, between quiet zones. Returns the run after the last bar.
+/// Collects the symbols from start to check, between quiet zones. Returns the run after the last bar. Each symbol is
+/// measured against the one before it, because in perspective the modules narrow along the line.
 priv fn code128_codes(w: [i64], i: u64, mut codes: Vec<u64>) -> Option<u64> {
     let unit = total(w[i..i + 6])
     // All three start symbols open with a two-module bar and a one-module space.
@@ -30,11 +31,12 @@ priv fn code128_codes(w: [i64], i: u64, mut codes: Vec<u64>) -> Option<u64> {
     loop {
         if at + 7 >= w.len() { return .None }
         let sum = total(w[at..at + 6])
-        if sum * 4 < unit * 3 || sum * 4 > unit * 5 { return .None }
+        if sum * 6 < unit * 5 || sum * 6 > unit * 7 { return .None }
         let s = closest(w, at, CODE128, 11, 0)
         if s == 106 { break }
         if s > 102 { return .None }
         codes.push(s)
+        unit = sum
         at += 6
     }
     if quiet(w, at + 7, unit * 5 / 11) { .Some(at + 7) } else { .None }

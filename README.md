@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/github/license/jacksierkstra/barcode-detector)](LICENSE)
 
 A small barcode reader written in [Blood](https://github.com/anomalyco/blood) and compiled to
-WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 80 KB
+WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 81 KB
 (38 KB gzipped) with no imports and no SIMD; the compiled TypeScript adds 10 KB gzipped. No dependencies.
 
 **[Try the demo](https://jacksierkstra.github.io/barcode-detector/)** with your camera or an image.
@@ -151,6 +151,8 @@ and Data Matrix codes, in camera pixels per module. Compare results of the same 
 
 - 1D codes are read along straight rows and columns, so at least two scanlines must cross the whole
   code. Short codes tolerate about 20° of skew, long ones only a few degrees.
+- In perspective, the modules at one end of a 1D code may be about half as wide as at the other (EAN, UPC), or two thirds
+  (Code 128, Code 93).
 - Code 39 has no checksum that a reader can rely on, so it needs more proof: three agreeing scanlines, a full quiet zone
   inside the image on both sides, and at least three characters. A check digit, if there is one, stays in the text. Full ASCII
   pairs such as `+A` are not turned into `a`.

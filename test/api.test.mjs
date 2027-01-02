@@ -99,6 +99,16 @@ test('EAN-13 codes filmed from a screen, where bright paper makes the bars thin'
   assert.deepEqual(read.sort(), ['ean_13 2999000000005', 'ean_13 2999000000012', 'ean_13 2999000000036', 'ean_13 2999000000043'])
 })
 
+test('1D codes in perspective, where the modules narrow along the line', async () => {
+  for (const [symbol, tilt] of [[pick('ean_13'), 0.34], [pick('ean_8'), 0.34], [pick('code_128'), 0.24], [pick('code_93'), 0.24]]) {
+    // Upright the modules narrow from left to right, and upside down they widen.
+    for (const angle of [1, 181]) {
+      const image = render(symbol, { scale: 5, angle, tilt, blur: 1, noise: 4, dark: 50, light: 220 })
+      assert.deepEqual(texts(await detector.detect(image, { formats: [symbol.format] })), [`${symbol.format} ${symbol.text}`], `${angle} degrees`)
+    }
+  }
+})
+
 test('a part of an Interleaved 2 of 5, a Codabar or a Code 11 is never read as a shorter code', async () => {
   const wrong = []
   let whole = 0

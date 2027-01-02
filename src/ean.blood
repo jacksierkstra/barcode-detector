@@ -26,15 +26,23 @@ priv fn guard(w: [i64], i: u64, count: u64, module3: i64) -> bool {
 @derive(Copy)
 priv struct Digit { value: u64, miss: i64 }
 
-/// The runs of one symbol, and three times its module size. A digit must beat the next best by `1 / margin` of a module.
-priv struct Symbol { w: Vec<i64>, module3: i64, margin: i64 }
+/// The runs of one symbol, and three times its module size. In perspective that size changes along the line: `slope` is
+/// how much from one end to the other. A digit must beat the next best by `1 / margin` of a module.
+priv struct Symbol { w: Vec<i64>, module3: i64, slope: i64, margin: i64 }
+
+/// Three times the module size around run `i`.
+priv fn Symbol.module3_at(s: Symbol, i: u64) -> i64 {
+    let n = s.w.len().to_i64()
+    s.module3 + s.slope * (i.to_i64() * 2 - n) / (n * 2)
+}
 
 /// The digit whose widths fit best and how far off it is, or 99. `even` reads the mirrored (G) set.
 priv fn ean_digit(s: Symbol, i: u64, even: bool) -> Digit {
     let w = s.w.view_of()[i..i + 4]
     let sum = w[0] + w[1] + w[2] + w[3]
     let best = Digit { value: 99, miss: NO_MATCH }
-    if sum * 3 < s.module3 * 5 || sum * 3 > s.module3 * 9 { return best }
+    let module3 = s.module3_at(i + 2)
+    if sum * 3 < module3 * 5 || sum * 3 > module3 * 9 { return best }
     let least = sum * 16 / 10 + 1
     let second = NO_MATCH
     for d in 0..10u64 {
@@ -77,14 +85,18 @@ pub fn ean_checksum_ok(digits: [u8]) -> bool {
 priv fn ean_symbol(w: [i64], i: u64, runs: u64, modules: i64, middle: u64) -> Option<Symbol> {
     if i + runs >= w.len() { return .None }
     let m3 = w[i] + w[i + 1] + w[i + 2]
-    if !guard(w, i, 3, m3) || !quiet(w, i - 1, m3) || !quiet(w, i + runs, m3) { return .None }
+    if !guard(w, i, 3, m3) || !quiet(w, i - 1, m3) { return .None }
     // Every module counts, so measure the whole symbol.
     let sum = total(w[i..i + runs])
     let m = std.num.max(sum * 3 / modules, 1)
-    if !guard(w, i + middle, 5, m) || !guard(w, i + runs - 3, 3, m) { return .None }
+    // The halves on either side of the middle guard are equally many modules, and their centres half a symbol apart.
+    let left = total(w[i..i + middle])
+    let right = total(w[i + middle + 5..i + runs])
+    let slope = (right - left) * 12 / modules
+    if !guard(w, i + middle, 5, m) || !guard(w, i + runs - 3, 3, m) || !quiet(w, i + runs, m + slope / 2) { return .None }
     let own = Vec.with_capacity<i64>(runs)
     for k in i..i + runs { own.push(w[k]) }
-    .Some(Symbol { w: own, module3: m, margin: MARGIN })
+    .Some(Symbol { w: own, module3: m, slope, margin: MARGIN })
 }
 
 /// Moves every edge by the same distance, so that the bars and spaces of the middle guard, all one module, become
@@ -129,7 +141,7 @@ priv fn ean13_digits(s: Symbol) -> Vec<u8> {
         let at = 3 + d * 4
         let digit = ean_digit(s, at, false)
         let mirrored = ean_digit(s, at, true)
-        if (mirrored.miss - digit.miss).abs() * s.margin * 3 < s.module3 * 7 { return [] }
+        if (mirrored.miss - digit.miss).abs() * s.margin * 3 < s.module3_at(at + 2) * 7 { return [] }
         if mirrored.miss < digit.miss {
             digit = mirrored
             even += 32 >> d
