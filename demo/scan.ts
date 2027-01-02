@@ -1,13 +1,12 @@
-// The phone's side of the benchmark: follows the film and reports the times.
+// The phone's side of the benchmark: follows the chart and reports the sizes.
 import { createDetector, EventType, Scanner, type FrameDetector } from '@jacksierkstra/barcode-detector'
 import { cameraMessage, openCamera } from './camera.ts'
 import { costOf } from './cost.ts'
 import { loadData } from './data.ts'
 import { byId, copyButton, element } from './dom.ts'
-import type { Feed, Size } from './feed.ts'
-import { MIN_SIZE, STAGE } from './film.ts'
-import { bodyOf, COLUMNS, issueUrl, precisionOf, rowsOf, smallestLines, titleOf, type Setup } from './issue.ts'
-import { adviceFor, Recorder, type Progress, type Run } from './score.ts'
+import type { Feed } from './feed.ts'
+import { bodyOf, COLUMNS, issueUrl, rowsOf, smallestLines, speedLine, titleOf, type Setup } from './issue.ts'
+import { Recorder, type Progress, type Run } from './score.ts'
 
 const { benchmark } = await loadData()
 const view = byId('view', HTMLElement)
@@ -16,9 +15,9 @@ const start = byId('start', HTMLButtonElement)
 const progress = byId('progress', HTMLProgressElement)
 const results = byId('results-panel', HTMLElement)
 const smallest = byId('smallest', HTMLElement)
-const table = byId('times', HTMLTableElement)
+const table = byId('readings', HTMLTableElement)
+const speed = byId('speed-line', HTMLElement)
 const text = byId('issue-text', HTMLElement)
-const precision = byId('precision', HTMLElement)
 const link = byId('issue', HTMLAnchorElement)
 byId('issue-code', HTMLElement).append(copyButton(() => text.textContent ?? ''))
 
@@ -38,21 +37,11 @@ function cameraOf(feed: Feed): Setup['camera'] {
   return { ...feed.size(), frameRate }
 }
 
-/** What to do when the film does not fit in the camera's picture at the smallest size that counts. */
-function messageForNarrow({ width, height }: Size): string | undefined {
-  const needed = Math.ceil(STAGE.width * MIN_SIZE)
-  if (width >= needed) return undefined
-  if (height >= needed) return `Turn the phone on its side: upright, its camera is only ${width} pixels wide and the film needs ${needed}.`
-  return `This camera gives only ${width}×${height} pixels, too few for the benchmark.`
-}
-
-function messageFor(now: Exclude<Progress, { phase: 'done' | 'failed' }>, camera: Size): string {
-  if (now.phase === 'other-set') return 'The computer shows another version of the benchmark. Reload both pages.'
-  if (now.phase === 'running') return 'Hold still until the bar is full.'
-  const narrow = messageForNarrow(camera)
-  if (narrow) return narrow
-  if (now.phase === 'looking') return 'Point the camera at the barcode on the computer.'
-  return adviceFor(now.size) ?? 'Good distance. Hold still and press Start on the computer.'
+const MESSAGES: Record<Exclude<Progress['phase'], 'done'>, string> = {
+  'other-version': 'The computer shows another version of the chart. Reload both pages.',
+  looking: 'Point the camera at the chart, with both large QR codes in the picture.',
+  partly: 'Part of the chart is outside the picture.',
+  good: 'Good. Move slowly closer and further away until the bar is full.',
 }
 
 function rowOf(tag: 'th' | 'td', cells: string[]): HTMLElement {
@@ -67,7 +56,7 @@ async function report(run: Run, { camera, cost }: Pick<Setup, 'camera' | 'cost'>
   const body = bodyOf(run, { version, commit, camera, cost, model: await modelOf(), browser: navigator.userAgent })
   smallest.replaceChildren(...smallestLines(run).map((textContent) => element('li', { textContent })))
   table.replaceChildren(rowOf('th', COLUMNS), ...rowsOf(run).map((cells) => rowOf('td', cells)))
-  precision.textContent = `${precisionOf(run)} ms`
+  speed.textContent = `${speedLine(run, cost)}.`
   text.textContent = body
   link.href = issueUrl(title, body)
   results.hidden = false
@@ -104,17 +93,11 @@ function follow(feed: Feed, detector: FrameDetector, awake?: WakeLockSentinel): 
     }
   }
   scanner.addEventListener(EventType.Frame, ({ barcodes, duration }) => {
-    const now = performance.now()
-    const state = recorder.add({ start: now - duration, end: now, barcodes })
-    if (state.phase === 'done') {
-      void finish(state.run)
-    } else if (state.phase === 'failed') {
-      end?.(`${state.reason} This run does not count.`)
-    } else {
-      status.textContent = messageFor(state, feed.size())
-      progress.hidden = state.phase !== 'running'
-      if (state.phase === 'running') progress.value = state.part
-    }
+    const state = recorder.add({ at: performance.now(), duration, size: feed.size(), barcodes })
+    if (state.phase === 'done') return void finish(state.run)
+    status.textContent = MESSAGES[state.phase]
+    progress.hidden = state.part === 0
+    progress.value = state.part
   })
   scanner.addEventListener(EventType.Error, ({ error }) => end?.(`Scanning failed: ${error instanceof Error ? error.message : error}`))
   scanner.addEventListener(EventType.Stop, () => {

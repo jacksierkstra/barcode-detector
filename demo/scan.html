@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Benchmark on your phone: barcode-detector</title>
-<meta name="description" content="Measures how fast this phone reads a fixed film of barcodes.">
+<meta name="description" content="Measures how small a barcode this phone reads, and how fast.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23fff' d='M0 0h16v16H0z'/%3E%3Cpath d='M2 3h2v10H2zM5 3h1v10H5zM8 3h3v10H8zM13 3h1v10h-1z'/%3E%3Cpath fill='%23e10600' d='M0 7.5h16v1H0z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">{ "imports": { "@jacksierkstra/barcode-detector": "./lib/index.js" } }</script>
@@ -13,23 +13,23 @@
 <body>
 <header>
   <h1>Benchmark</h1>
-  <p>Open <strong>jacksierkstra.github.io/barcode-detector/benchmark.html</strong> on a computer, then start the camera here. Hold the phone upright, unless this page asks to turn it.</p>
+  <p>Open <strong>jacksierkstra.github.io/barcode-detector/benchmark.html</strong> on a computer, then start the camera here. Keep the whole chart in the picture and move slowly closer and further away.</p>
 </header>
 
 <noscript><p class="notice">The benchmark needs JavaScript.</p></noscript>
 
 <main>
 <div class="frame"><div id="view"></div></div>
-<progress id="progress" max="1" value="0" aria-label="How far the film is" hidden></progress>
+<progress id="progress" max="1" value="0" aria-label="How far the run is" hidden></progress>
 <div class="under"><p id="status" role="status"></p><button type="button" id="start" disabled>Start the camera</button></div>
 
 <section id="results-panel" aria-labelledby="results-title" hidden>
   <h2 id="results-title">Your results</h2>
-  <p>The smallest size that was read, in camera pixels per module, the narrowest bar or dot of a barcode. It hardly depends on your distance.</p>
+  <p>The smallest size that was read, in camera pixels per module, the narrowest bar or dot of a barcode. It is the size that best divides what was read from what was not. The fewer readings on the wrong side of it, the surer it is.</p>
   <ul id="smallest"></ul>
-  <p>"Frames read" is the share of the examined frames with the barcode in view in which it was read. It says most about how hard a barcode is for your phone.</p>
-  <p>The time runs from the moment a barcode appears until its text is known, without the fixed delay of screen and camera. It is precise to about one examined frame, <span id="precision"></span> here.</p>
-  <div class="times"><table id="times"></table></div>
+  <p>"Frames read" is the share of the examined frames with the barcode in view in which it was read. For the faint and the turned barcode it says how hard they are for your phone.</p>
+  <div class="readings-table"><table id="readings"></table></div>
+  <p id="speed-line"></p>
   <h3>Share them</h3>
   <p>This opens a new issue on GitHub with the text below, which includes your browser and camera. Nothing is sent until you submit it there. If the form is empty, copy the text.</p>
   <p><a id="issue" class="button" target="_blank" rel="noopener">Open an issue on GitHub</a></p>

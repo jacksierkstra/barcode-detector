@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Benchmark: barcode-detector</title>
-<meta name="description" content="Plays a fixed film of barcodes, to measure how fast a phone reads them.">
+<meta name="description" content="Shows a fixed chart of barcodes, to measure how small a code a phone reads, and how fast.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23fff' d='M0 0h16v16H0z'/%3E%3Cpath d='M2 3h2v10H2zM5 3h1v10H5zM8 3h3v10H8zM13 3h1v10h-1z'/%3E%3Cpath fill='%23e10600' d='M0 7.5h16v1H0z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">{ "imports": { "@jacksierkstra/barcode-detector": "./lib/index.js" } }</script>
 <script type="module" src="./benchmark.js"></script>
 </head>
 <body>
-<header class="label film-head">
+<header class="label chart-head">
   <div class="title">
     <h1>Benchmark</h1>
-    <p>This computer plays a fixed film of 21 barcodes, three times each. Your phone reads them and measures how well and how fast it does.</p>
+    <p>This computer shows a chart of barcodes in different sizes. Your phone reads them and measures how small they can be and how fast it is.</p>
     <p><a href="./">Back to the demo</a></p>
   </div>
   <figure class="phone"><div id="phone"></div><figcaption>Open on your phone</figcaption></figure>
@@ -24,12 +24,12 @@
 
 <main>
 <ol class="steps">
-  <li>Scan the code above with your phone's camera app and start the camera on the page that opens.</li>
-  <li>Hold the phone upright, or better, put it against something. Point it at the barcode below and follow what the phone says about the distance.</li>
-  <li>Press Start and keep the phone still for two minutes. If the phone says that the run does not count, press Stop and start both again.</li>
+  <li>Scan the code above with your phone's camera app.</li>
+  <li>Press the button below, and make this window large enough for the whole chart.</li>
+  <li>Start the camera on the phone and point it at the chart, with both large QR codes in the picture. Move slowly closer and further away until the phone shows the results, after about 15 seconds.</li>
 </ol>
-<div class="under"><button type="button" id="start" disabled>Start</button><p id="status" role="status"></p></div>
-<div class="film"><canvas id="film" role="img" aria-label="The barcode to scan"></canvas></div>
+<p><button type="button" id="only" disabled>Show only the chart</button></p>
+<canvas id="chart" role="img" aria-label="The chart of barcodes to scan"></canvas>
 </main>
 </body>
 </html>

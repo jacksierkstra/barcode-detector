@@ -5,7 +5,7 @@ area: demo
 priority: P2
 status: todo
 depends_on: [BD-022]
-required_context: [docs/backlog/active/BD-022-benchmark-with-a-still-chart.md]
+required_context: [docs/backlog/archive/BD-022-benchmark-with-a-still-chart.md]
 optional_context: []
 estimate: S
 ---

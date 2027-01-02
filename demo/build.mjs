@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { CARDS } from '../demo/film.ts'
+import { CARDS } from '../demo/chart.ts'
 import { fixtures } from '../test/render.mjs'
 
 const root = new URL('../', import.meta.url)

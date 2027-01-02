@@ -1,159 +1,147 @@
-// The benchmark without its pages: the film, its clock, the scoring and the issue.
+// The benchmark without its pages: the chart, the scoring and the issue.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { createDetector } from '../dist/index.js'
-import { clockSymbol, offsetOf, readClock } from '../demo/clock.ts'
-import { CARDS, CLOCK_SCALE, CLOSING, momentAt, OVER, ROUNDS, SET, SHOWINGS, STAGE } from '../demo/film.ts'
-import { bodyOf, issueUrl, rowsOf, titleOf } from '../demo/issue.ts'
-import { pixelsOf, Recorder, smallestOf } from '../demo/score.ts'
-import { render } from '../demo/symbol.ts'
+import { CARDS, CHART, drawChart, innerOf, KINDS, VERSION } from '../demo/chart.ts'
+import { bodyOf, issueUrl, rowsOf, smallestLines, titleOf } from '../demo/issue.ts'
+import { ENOUGH, MEASURED, Recorder, sightingsIn, splitOf } from '../demo/score.ts'
+import { modules } from '../demo/symbol.ts'
 import { fixtures } from './render.mjs'
 
-const detector = await createDetector()
-const symbolOf = ({ format, text }) => fixtures.find((f) => f.format === format && f.text === text)
-const WIDTH = 95 * CLOCK_SCALE
-const clockCode = (time, size = 1) => {
-  const { format, text } = clockSymbol(SET, time)
-  return { format, text, cornerPoints: [[0, 0], [WIDTH * size, 0], [WIDTH * size, 200], [0, 200]].map(([x, y]) => ({ x, y })) }
+const symbols = CARDS.map(({ format, text }) => fixtures.find((f) => f.format === format && f.text === text))
+const chart = drawChart(symbols)
+const codes = await (await createDetector()).detect(chart)
+const names = (list) => list.map(({ format, text }) => `${format} ${text}`).sort()
+
+test('every code reads from the chart itself, and nothing else does', () => assert.deepEqual(names(codes), names(CARDS)))
+
+test('the chart is frozen: a change needs a new VERSION, and then a new hash here', () => {
+  const hash = createHash('sha256').update(JSON.stringify(CARDS)).update(chart.data).digest('hex')
+  assert.deepEqual([VERSION, hash.slice(0, 16)], [4, '4176f6cea1bde926'])
+})
+
+test('cards keep their quiet zone, whole pixels and their own place', () => {
+  CARDS.forEach((card, i) => {
+    const { x, y, width, height, scale, role } = card
+    assert.ok(Number.isInteger(scale) && x >= 0 && y >= 0 && x + width <= CHART.width && y + height <= CHART.height, card.text)
+    const { cols, rows, quiet, linear } = modules(symbols[i])
+    if (role !== 'turned 25°') assert.deepEqual([width, linear || height], [(cols + 2 * quiet) * scale, linear || (rows + 2 * quiet) * scale], card.text)
+    for (const other of CARDS.slice(i + 1)) assert.ok(x + width <= other.x || other.x + other.width <= x || y + height <= other.y || other.y + other.height <= y, `${card.text} and ${other.text}`)
+  })
+  const greys = new Set(KINDS.flatMap((kind) => CARDS.filter(({ role }) => role === kind)).flatMap(({ x, y, width, height }) => {
+    return Array.from({ length: height }, (_, row) => [...chart.data.subarray((y + row) * CHART.width + x, (y + row) * CHART.width + x + width)]).flat()
+  }))
+  assert.deepEqual([...greys].sort(), [0, 255])
+})
+
+test('each size is on the left and on the right', () => {
+  for (const kind of KINDS) {
+    const sizes = [true, false].map((left) => CARDS.filter(({ role, x, width }) => role === kind && x + width / 2 < CHART.width / 2 === left).map(({ scale }) => scale).sort())
+    assert.ok(sizes[0].length >= 2, kind)
+    assert.deepEqual(sizes[0], sizes[1], kind)
+  }
+})
+
+const PICTURE = { width: 1080, height: 1920 }
+
+/** What a phone sees at `zoom` camera pixels per pixel of the chart. It reads the codes that `reads` accepts; the references have a `version`. */
+function shot({ zoom = 1, lean = 0, reads = () => true, version = VERSION, left = 20 } = {}) {
+  const at = (x, y) => {
+    const z = 1 + (lean * y) / CHART.height
+    return { x: left + (x * zoom) / z, y: 300 + (y * zoom) / z }
+  }
+  const barcodes = CARDS.filter((card) => card.role === 'reference' || reads(card, card.scale * zoom)).map((card) => {
+    const { x, y, width, height } = card.role === 'reference' ? innerOf(card) : card
+    const text = card.role === 'reference' ? card.text.replace(/\d+/, version) : card.text
+    return { format: card.format, text, cornerPoints: [at(x, y), at(x + width, y), at(x + width, y + height), at(x, y + height)] }
+  })
+  return { barcodes, size: PICTURE }
 }
 
-test('every card reads from the stage itself', async () => {
-  for (const card of CARDS) {
-    const codes = await detector.detect(render(symbolOf(card), { ...card.drawing, ...STAGE }))
-    assert.deepEqual(codes.map(({ format, text }) => ({ format, text })), [{ format: card.format, text: card.text }], `${card.format} ${card.hard ?? 'easy'}`)
+test('the references of the real chart give its sizes', () => {
+  const sightings = sightingsIn({ barcodes: codes, size: CHART })
+  assert.equal(sightings.length, MEASURED.length)
+  for (const { card, pixels, read } of sightings) {
+    assert.ok(read, card.text)
+    assert.ok(Math.abs(pixels - card.scale) < 0.03 * card.scale, `${card.text}: ${pixels}`)
   }
 })
 
-test('the set is frozen: a change needs a new SET, and then a new hash here', () => {
-  const pictures = CARDS.map((card) => createHash('sha256').update(render(symbolOf(card), { ...card.drawing, ...STAGE }).data).digest('hex'))
-  const hash = createHash('sha256').update(JSON.stringify([CARDS, pictures, SHOWINGS, CLOSING, OVER])).digest('hex')
-  assert.deepEqual([SET, hash.slice(0, 16)], ['03', '18736a1d1ece40cf'])
-})
-
-test('the film shows every card once per round, with blanks in between', () => {
-  assert.equal(SHOWINGS.length, CARDS.length * ROUNDS)
-  for (let round = 0; round < ROUNDS; round++) {
-    const cards = SHOWINGS.slice(round * CARDS.length, (round + 1) * CARDS.length).map(({ card }) => card)
-    assert.equal(new Set(cards).size, CARDS.length)
+test('sizes follow the distance, also when the phone leans', () => {
+  for (const { card, pixels } of sightingsIn(shot({ zoom: 0.8 }))) assert.ok(Math.abs(pixels - card.scale * 0.8) < 1e-6)
+  for (const { card, pixels } of sightingsIn(shot({ lean: 0.2 }))) {
+    const middle = card.y + card.height / 2
+    assert.ok(Math.abs(pixels - card.scale / (1 + (0.2 * middle) / CHART.height)) < 0.01, `${card.text}: ${pixels}`)
   }
-  for (const { card, from, to } of SHOWINGS) {
-    assert.deepEqual([momentAt(from - 1), momentAt(from), momentAt(to - 1), momentAt(to)], ['blank', { card }, { card }, 'blank'])
+})
+
+test('a frame needs both references, and a card has to be completely in view', () => {
+  const { barcodes, size } = shot()
+  for (const reference of CARDS.filter(({ role }) => role === 'reference')) {
+    assert.equal(sightingsIn({ barcodes: barcodes.filter(({ text }) => text !== reference.text), size }), undefined)
   }
-  assert.deepEqual([momentAt(0), momentAt(1234), momentAt(OVER)], [{ clock: 0 }, { clock: 1200 }, 'over'])
+  // Only the cards at the left edge lose a part.
+  const cut = sightingsIn(shot({ left: -15 })).map(({ card }) => card)
+  assert.deepEqual(MEASURED.filter((card) => !cut.includes(card)), MEASURED.filter(({ x }) => x < 15))
 })
 
-test('the clock reads back, with its width', async () => {
-  for (const time of [undefined, 0, 4900, OVER - 100]) {
-    const [code] = await detector.detect(render(clockSymbol(SET, time), { ...STAGE, scale: CLOCK_SCALE }))
-    assert.deepEqual(readClock(code), time === undefined ? { set: SET } : { set: SET, time })
-    const [a, b] = code.cornerPoints
-    assert.ok(Math.abs(Math.hypot(a.x - b.x, a.y - b.y) - WIDTH) < 12, `width ${Math.hypot(a.x - b.x, a.y - b.y)}`)
-  }
-  assert.equal(readClock(CARDS[0]), undefined)
-})
-
-test('the offset is the smallest difference that is no mistake', () => {
-  const reads = [30, 80, 10, 95, 60].map((delay, i) => ({ start: 7000 + i * 100 + delay, time: i * 100 }))
-  assert.equal(offsetOf([...reads, { start: 7600, time: 90_000 }, { start: 9000, time: 600 }]), 7010)
-})
-
-/**
- * Plays the film to a recorder at 25 frames per second. The phone's clock is 50 s ahead, and it needs `latency(card)` ms
- * more than for a clock code; undefined is never. `sizeAt(time)` is how large it sees the clock, and `bend`
- * changes the codes of a frame.
- */
-function play({ latency = () => 0, drift = 0, until = OVER, sizeAt = () => 1, bend = (codes) => codes } = {}) {
+/** A run at 25 frames per second, in which the phone moves closer and further away. */
+function play({ reads, skip = () => false } = {}) {
   const recorder = new Recorder()
-  let state
-  for (let time = 0; time < until; time += 40) {
-    const moment = momentAt(time)
-    let barcodes = []
-    if (moment.clock !== undefined) barcodes = [clockCode(moment.clock, sizeAt(time))]
-    if (moment.card !== undefined) {
-      const { from } = SHOWINGS.findLast((showing) => showing.from <= time)
-      if (time - from >= (latency(moment.card) ?? Infinity)) barcodes = [CARDS[moment.card]]
-    }
-    const start = 50_000 + time + (drift * time) / OVER
-    state = recorder.add({ start, end: start + 8, barcodes: bend(barcodes, time) })
-    if (state.phase === 'done' || state.phase === 'failed') return { ...state, time }
+  for (let i = 0; i < 10 * ENOUGH; i++) {
+    const frame = shot({ zoom: 0.8 + 0.2 * Math.sin(i / 7), reads })
+    const state = recorder.add({ at: 1000 + i * 40, duration: 8, size: frame.size, barcodes: skip(i) ? [] : frame.barcodes })
+    if (state.phase === 'done') return { ...state, frames: i + 1 }
+    assert.equal(state.phase, skip(i) ? 'looking' : 'good')
   }
-  return state
+  throw new Error('the run did not end')
 }
 
-test('a run has the time of every read, and misses stay misses', () => {
-  const { phase, run } = play({ latency: (card) => (card === 3 ? undefined : card * 50) })
-  assert.equal(phase, 'done')
-  run.readings.forEach(({ times, frames, read }, card) => {
-    assert.equal(times.length, card === 3 ? 0 : ROUNDS)
-    assert.ok(frames >= 27 * ROUNDS && frames <= 28 * ROUNDS, `${frames} frames`)
-    // The first 100 ms do not count: a card that reads by then is read in every frame.
-    if (card <= 2) assert.equal(read, frames)
-    else assert.ok(card === 3 ? read === 0 : read > 0 && read < frames, `card ${card}: ${read} of ${frames}`)
-    for (const time of times) assert.ok(time >= card * 50 && time <= card * 50 + 48 + 8, `card ${card}: ${time}`)
-  })
-  assert.deepEqual([run.duration, Math.round(run.fps), run.sizes, run.shift], [8, 25, [1, 1], 0])
+test('a run ends by itself and finds the smallest sizes', () => {
+  const limits = { '1D': 1.9, 'QR Code': 2.3, 'Data Matrix': 2.6 }
+  const { run, frames } = play({ reads: ({ role }, pixels) => pixels >= (limits[role] ?? 0), skip: (i) => i % 5 === 0 })
+  assert.equal(frames, ENOUGH * 1.25)
+  assert.deepEqual([run.duration, Math.round(run.fps)], [8, 25])
+  for (const kind of KINDS) {
+    const { below, above, wrong } = splitOf(run, kind)
+    assert.ok(below < limits[kind] && above >= limits[kind] - 1e-9 && above - below < 0.1, `${kind}: ${below} to ${above}`)
+    assert.equal(wrong, 0)
+  }
 })
 
-test('a run does not count without a good clock', () => {
-  assert.match(play({ drift: 400 }).reason, /moved apart/)
-  assert.match(play({ bend: (codes, time) => (time > 400 && time < 5000 ? [] : codes) }).reason, /hardly read/)
-  assert.match(play({ until: OVER + 1000, bend: (codes, time) => (time >= CLOSING ? [] : codes) }).reason, /not read/)
-  assert.match(play({ bend: (codes, time) => (time > 20_000 ? [clockCode()] : codes) }).reason, /interrupted/)
+test('the split has the fewest readings on the wrong side', () => {
+  const [card] = MEASURED.filter(({ role }) => role === '1D')
+  const split = (...list) => splitOf({ sightings: list.map(([pixels, read]) => ({ card, pixels, read })) }, '1D')
+  assert.deepEqual(split([3, true], [1, false], [2.5, false], [1.5, true], [2, false], [2.8, true]), { below: 2.5, above: 2.8, wrong: 1 / 6 })
+  assert.deepEqual(split([2, true], [3, true]), { below: undefined, above: 2, wrong: 0 })
+  assert.deepEqual(split([2, false], [3, false]), { below: 3, above: undefined, wrong: 0 })
+  assert.deepEqual(split(), { below: undefined, above: undefined, wrong: 0 })
 })
 
-test('a run at the wrong distance does not count, and says so in time', () => {
-  const far = play({ sizeAt: () => 0.8 })
-  assert.match(far.reason, /At the start .* too far away\. Move closer\./)
-  assert.ok(far.time < SHOWINGS[0].from, `after ${far.time} ms`)
-  assert.deepEqual(play({ sizeAt: () => 0.8, until: 1000 }), { phase: 'misplaced', size: 0.8 })
-  const close = play({ sizeAt: (time) => (time < CLOSING ? 1 : 1.2) })
-  assert.match(close.reason, /At the end .* too close\. Move back/)
-  // Whoever moves while the opening clock runs is in time.
-  assert.equal(play({ sizeAt: (time) => (time < 2000 ? 0.8 : 1) }).phase, 'done')
-})
-
-test('sizes are in camera pixels per module, and do not depend on the distance', () => {
-  const [near, far] = [1.08, 0.87].map((size) => play({
-    sizeAt: () => size,
-    // This phone reads everything from 2.3 pixels per module.
-    latency: (card) => (CARDS[card].drawing.scale * size >= 2.3 ? 0 : undefined),
-  }).run)
-  const first = CARDS.findIndex(({ series }) => series === '1D')
-  assert.equal(pixelsOf(CARDS[first], far).toFixed(3), (1.7 * 0.87).toFixed(3))
-  smallestOf(near).forEach(({ kind, read, missed }, i) => {
-    const other = smallestOf(far)[i]
-    for (const run of [{ read, missed }, other]) assert.ok(run.read >= 2.3 && !(run.missed >= 2.3), kind)
-    assert.ok(Math.max(read, other.read) / Math.min(read, other.read) < 1.23, `${kind}: ${read} and ${other.read}`)
-  })
-  const nothing = play({ latency: () => undefined }).run
-  assert.deepEqual(smallestOf(nothing)[0], { kind: '1D', read: undefined, missed: 2.8 })
-})
-
-test('the film takes two minutes at most', () => assert.ok(OVER <= 120_000, `${OVER} ms`))
-
-test('a film that starts again starts a new run', () => {
+test('before and during a run, the phone hears what is wrong', () => {
   const recorder = new Recorder()
-  for (let time = 0; time < 3000; time += 40) recorder.add({ start: time, end: time + 8, barcodes: [clockCode(Math.floor(time / 100) * 100)] })
-  const state = recorder.add({ start: 60_000, end: 60_008, barcodes: [clockCode(0)] })
-  assert.deepEqual(state, { phase: 'running', part: 0 })
-})
-
-test('before the film, the phone hears about its distance and other sets', () => {
-  const add = (barcodes) => new Recorder().add({ start: 0, end: 8, barcodes })
-  assert.deepEqual(add([]), { phase: 'looking' })
-  assert.deepEqual(add([clockCode(undefined, 0.5)]), { phase: 'aiming', size: 0.5 })
-  assert.deepEqual(add([{ ...clockCode(), text: clockSymbol('99').text }]), { phase: 'other-set' })
+  const add = (options) => recorder.add({ at: 0, duration: 8, size: PICTURE, barcodes: [], ...options })
+  assert.deepEqual(add({}), { phase: 'looking', part: 0 })
+  assert.deepEqual(add(shot({ version: VERSION - 1 })), { phase: 'other-version', part: 0 })
+  assert.deepEqual(add(shot()), { phase: 'good', part: 1 / ENOUGH })
+  assert.deepEqual(add(shot({ left: -15 })), { phase: 'partly', part: 2 / ENOUGH })
+  assert.deepEqual(add(shot({ version: VERSION + 1 })), { phase: 'other-version', part: 2 / ENOUGH })
 })
 
 test('the issue has the results and fits in an address', () => {
-  const { run } = play({ latency: (card) => (card === 3 ? undefined : 100) })
-  assert.match(rowsOf(run)[3].join(), /^Code 128, easy,4\.0,0% of 8\d,0\/3,–$/)
+  const { run } = play({ reads: ({ role }, pixels) => role === '1D' ? pixels >= 2 : role !== 'faint' && role !== 'Data Matrix' })
+  const rows = rowsOf(run).map((cells) => cells.join())
+  assert.equal(rows.length, MEASURED.length)
+  assert.ok(rows.includes('1D, faint,1.8 to 3.0,0% of 80'), rows.join('\n'))
+  assert.ok(rows.includes('1D, turned 25°,1.8 to 3.0,100% of 80'), rows.join('\n'))
+  assert.match(smallestLines(run).join('\n'), /^1D: (1\.9\d|2\.0\d), with 0% .*\nQR Code: under 1\.2\d, .*\nData Matrix: over (3\.9\d|4\.00), /)
   const body = bodyOf(run, { version: '1.2.3', commit: '0123456789', model: 'Phone', browser: 'x'.repeat(250), camera: { width: 1080, height: 1920, frameRate: 30 }, cost: { pixels: 40, decoding: 20 } })
   assert.match(body, /1080×1920, portrait at 30 fps/)
+  assert.match(body, /8\.0 ms per frame, 25\.0 frames per second\. Of a frame, 40\.0 ms to get the pixels and 20\.0 ms to decode/)
   const url = issueUrl(titleOf(run), body)
   assert.ok(url.length < 6000, `${url.length} characters`)
   const { searchParams } = new URL(url)
-  assert.match(searchParams.get('title'), /^Benchmark 03: 1D 1\.7, QR Code 2\.0, Data Matrix 2\.1 pixels per module, 8 ms per frame$/)
+  assert.match(searchParams.get('title'), /^Benchmark chart 4: 1D .* pixels per module, 8 ms per frame$/)
   assert.equal(searchParams.get('body'), body)
 })

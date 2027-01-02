@@ -1,5 +1,5 @@
-// One whole benchmark run in headless Chromium: the computer's page in a frame, and its picture as the phone's camera.
-// It takes as long as the film, two minutes: `npm run build:demo && node test/benchmark-browser.mjs`.
+// One whole benchmark run in headless Chromium: the computer's page in a frame, and its chart as what the phone's camera
+// sees, moving closer and further away. `npm run build:demo && node test/benchmark-browser.mjs`.
 import { BASE, report, runInChromium, serveSite } from './chromium.mjs'
 
 async function visit() {
@@ -16,7 +16,7 @@ async function visit() {
     }
   }
   const check = async (name, run) => {
-    // The film is long, so nothing goes on after a failure.
+    // Every check builds on the one before.
     if (Object.values(results).some((result) => result !== 'ok')) return
     try { await run(); results[name] = 'ok' } catch (failure) { results[name] = String(failure) }
   }
@@ -24,27 +24,47 @@ async function visit() {
   document.body.prepend(frame)
   const computer = () => frame.contentDocument
 
-  await check('the computer is ready', () => until('its button', 10, () => $('#start', computer())?.disabled === false))
-  await check('the phone sees the clock', async () => {
-    const film = $('#film', computer())
-    navigator.mediaDevices.getUserMedia = async () => film.captureStream(30)
-    // A camera always sends frames, but a canvas only when something is drawn, here a white corner.
-    setInterval(() => film.getContext('2d').fillRect(0, 0, 1, 1), 30)
+  const { CARDS, CHART } = await import('./chart.js')
+  /** The camera hides the codes that are smaller than this, in its pixels per module, so these are the sizes to find. */
+  const LIMITS = { '1D': 2.1, 'QR Code': 2.5, 'Data Matrix': 2.8 }
+
+  await check('the computer shows the chart', async () => {
+    await until('its button', 10, () => $('#only', computer())?.disabled === false)
+    const { width } = $('#chart', computer()).getBoundingClientRect()
+    if (!Number.isInteger((width * devicePixelRatio) / CHART.width)) throw new Error(`${width} wide`)
+    $('#only', computer()).click()
+    if ($('#phone', computer()).checkVisibility()) throw new Error('the code for the phone is still there')
+  })
+  await check('a run that ends by itself', async () => {
+    const camera = Object.assign(document.createElement('canvas'), { width: 1080, height: 1920 })
+    const context = camera.getContext('2d')
+    const draw = () => {
+      const time = performance.now() / 1000
+      const zoom = 0.85 + 0.25 * Math.sin(time)
+      context.setTransform(1, 0, 0, 1, 0, 0)
+      context.fillStyle = '#555'
+      context.fillRect(0, 0, camera.width, camera.height)
+      context.setTransform(zoom, 0, 0, zoom, 540 - (CHART.width / 2) * zoom + 4 * Math.sin(3 * time), 600)
+      context.drawImage($('#chart', computer()), 0, 0)
+      context.fillStyle = '#fff'
+      for (const { role, scale, x, y, width, height } of CARDS) if (scale * zoom < LIMITS[role]) context.fillRect(x, y, width, height)
+    }
+    draw()
+    setInterval(draw, 30)
+    navigator.mediaDevices.getUserMedia = async () => camera.captureStream(30)
     await until('the phone', 10, () => !$('#start').disabled)
     $('#start').click()
-    await until('a good distance', 10, () => /Good distance/.test($('#status').textContent))
+    await until('the results', 40, () => !$('#results-panel').hidden)
   })
-  await check('a whole film', async () => {
-    $('#start', computer()).click()
-    await until('the results', 130, () => !$('#results-panel').hidden)
-  })
-  await check('every card was read', () => {
-    const rows = [...document.querySelectorAll('#times tr')].slice(1).map((row) => [...row.children].map((cell) => cell.textContent))
-    if (rows.length !== 21 || rows.some(([, , , rounds]) => rounds !== '3/3')) throw new Error(JSON.stringify(rows))
-  })
-  await check('the smallest size of every kind was read', () => {
+  await check('the real sizes were found', () => {
     const lines = [...document.querySelectorAll('#smallest li')].map((line) => line.textContent)
-    if (lines.length !== 3 || lines.some((line) => !line.endsWith('the smallest in the film'))) throw new Error(JSON.stringify(lines))
+    const isRight = ([kind, size]) => lines.some((line) => line.startsWith(`${kind}: `) && Math.abs(parseFloat(line.slice(kind.length + 2)) / size - 1) < 0.05)
+    if (lines.length !== 3 || !Object.entries(LIMITS).every(isRight)) throw new Error(JSON.stringify(lines))
+  })
+  await check('the hard codes were read', () => {
+    const rows = [...document.querySelectorAll('#readings tr')].map((row) => [...row.children].map((cell) => cell.textContent))
+    const hard = rows.filter(([label]) => /faint|turned/.test(label))
+    if (hard.length !== 2 || hard.some(([, , read]) => !(parseFloat(read) > 0))) throw new Error(JSON.stringify(rows))
   })
   await check('the issue is filled in', () => {
     const url = new URL($('#issue').href)
@@ -55,4 +75,4 @@ async function visit() {
   await fetch('/done', { method: 'POST', body: JSON.stringify(results) })
 }
 
-report(await runInChromium(serveSite('scan.html', `(${visit})()`), `${BASE}scan.html`, 180))
+report(await runInChromium(serveSite('scan.html', `(${visit})()`), `${BASE}scan.html`, 75))

@@ -1,193 +1,116 @@
-import type { Barcode } from '@jacksierkstra/barcode-detector'
-import { offsetOf, readClock, type ClockRead } from './clock.ts'
-import { CARDS, CLOCK_WIDTH, CLOSING, KINDS, MAX_SIZE, MIN_SIZE, OVER, partAt, SET, SHOWINGS, type Card, type Kind } from './film.ts'
+import type { Barcode, Point } from '@jacksierkstra/barcode-detector'
+import { CARDS, innerOf, VERSION, versionIn, type Card, type Kind } from './chart.ts'
+import type { Size } from './feed.ts'
+import { homography } from './homography.ts'
 import { median } from './stats.ts'
 
-/** Clock codes to read at either end. At 15 frames per second they take under two seconds. */
-const ENOUGH = 20
-/** How much the clock may shift during the film, in ms. */
-const MAX_SHIFT = 100
-/** How far outside its time a card still counts, in ms: frames arrive late. Less than the gap between cards. */
-const EARLY = 50
-const LATE = 300
-/** From this long after a card appeared, in ms, frames must show it. The newest picture of a camera is a little old. */
-const SETTLED = 100
+/** Usable frames in a run. */
+export const ENOUGH = 80
 
-/** A frame after the scanner examined it, by the phone's clock. */
+const REFERENCES = CARDS.filter(({ role }) => role === 'reference')
+/** The cards that a run is about. */
+export const MEASURED = CARDS.filter(({ role }) => role !== 'reference')
+
+/** A frame after the scanner examined it. */
 export interface Examined {
-  start: number
-  end: number
+  /** When, in ms. */
+  at: number
+  /** In ms. */
+  duration: number
+  /** Of the camera's picture. */
+  size: Size
   barcodes: Pick<Barcode, 'format' | 'text' | 'cornerPoints'>[]
 }
 
-/** How a card was read, over all rounds. */
-export interface Reading {
-  /** In ms from appearing to read, one per round in which it was read. */
-  times: number[]
-  /** Frames that had the card in view, and those of them in which it was read. */
-  frames: number
-  read: number
+/** A card that was completely in view in a usable frame. */
+export interface Sighting {
+  card: Card
+  /** Camera pixels per module. */
+  pixels: number
+  read: boolean
 }
 
 export interface Run {
-  /** One per card. */
-  readings: Reading[]
+  sightings: Sighting[]
   /** Median ms per frame. */
   duration: number
   fps: number
-  /** Camera pixels per pixel of the stage, at the start and the end. */
-  sizes: [number, number]
-  /** How much the clock moved in between, in ms. */
-  shift: number
 }
 
 export type Progress =
-  | { phase: 'looking' }
-  | { phase: 'aiming'; size: number }
-  | { phase: 'other-set' }
-  /** The film runs, but the phone is at the wrong distance. There is still time to move while the opening clock runs. */
-  | { phase: 'misplaced'; size: number }
-  /** `part` goes from 0 to 1. */
-  | { phase: 'running'; part: number }
+  /** `part` goes from 0 to 1. `partly` is when a card is out of view. */
+  | { phase: 'other-version' | 'looking' | 'partly' | 'good'; part: number }
   | { phase: 'done'; run: Run }
-  | { phase: 'failed'; reason: string }
 
-interface SizedRead extends ClockRead {
-  size: number
-}
+type Rectangle = Pick<Card, 'x' | 'y' | 'width' | 'height'>
 
-/** Camera pixels per pixel of the stage. The bars of the clock are always the shorter side. */
-function sizeOf([a, b, c]: Barcode['cornerPoints']): number {
-  return Math.max(Math.hypot(a.x - b.x, a.y - b.y), Math.hypot(b.x - c.x, b.y - c.y)) / CLOCK_WIDTH
-}
+const cornersOf = ({ x, y, width, height }: Rectangle): Point[] => [{ x, y }, { x: x + width, y }, { x: x + width, y: y + height }, { x, y: y + height }]
+const find = (barcodes: Examined['barcodes'], { format, text }: Card) => barcodes.find((code) => code.format === format && code.text === text)
 
-/** Which way to move the phone, if it is at the wrong distance. */
-export function adviceFor(size: number): string | undefined {
-  if (size < MIN_SIZE) return 'Move closer.'
-  return size > MAX_SIZE ? 'Move back a little.' : undefined
-}
-
-/** The size that the last frames agree on. */
-function settledSize(reads: SizedRead[]): number {
-  return median(reads.slice(-ENOUGH).map(({ size }) => size))
-}
-
-/** Follows the film through the frames of a phone. */
-export class Recorder {
-  #opening: SizedRead[] = []
-  #closing: SizedRead[] = []
-  #frames: Examined[] = []
-
-  /** Takes the next frame. After `done` or `failed`, start with a new recorder. */
-  add(frame: Examined): Progress {
-    for (const barcode of frame.barcodes) {
-      const clock = readClock(barcode)
-      if (!clock) continue
-      if (clock.set !== SET) return { phase: 'other-set' }
-      const size = sizeOf(barcode.cornerPoints)
-      if (clock.time === undefined) return this.#opening.length ? failed('The film on the computer was interrupted.') : { phase: 'aiming', size }
-      this.#tick({ start: frame.start, time: clock.time, size })
-    }
-    if (!this.#opening.length) return { phase: 'looking' }
-    this.#frames.push(frame)
-    if (this.#closing.length >= ENOUGH) return this.#finish()
-    const time = frame.start - offsetOf(this.#opening)
-    if (time > OVER) return failed('The clock at the end of the film was not read.')
-    return this.#problemAt(time) ?? { phase: 'running', part: Math.min(1, Math.max(0, time / OVER)) }
+/** The measured cards that are completely in view, or undefined when a reference code was not read. */
+export function sightingsIn({ barcodes, size }: Pick<Examined, 'barcodes' | 'size'>): Sighting[] | undefined {
+  const pairs: [Point, Point][] = []
+  for (const reference of REFERENCES) {
+    const code = find(barcodes, reference)
+    if (!code) return undefined
+    cornersOf(innerOf(reference)).forEach((corner, i) => pairs.push([corner, code.cornerPoints[i]]))
   }
-
-  /** What is wrong with the opening, so that nobody waits for the whole film in vain. */
-  #problemAt(time: number): Progress | undefined {
-    if (partAt(time) === 'opening') {
-      const { size } = this.#opening[this.#opening.length - 1]
-      return adviceFor(size) ? { phase: 'misplaced', size } : undefined
-    }
-    if (this.#opening.length < ENOUGH) return failed('The clock at the start of the film was hardly read.')
-    return misplaced('start', settledSize(this.#opening))
-  }
-
-  #tick(read: SizedRead): void {
-    const part = partAt(read.time)
-    if (part === 'opening') {
-      // The film was started again.
-      const last = this.#opening.at(-1)
-      if (this.#closing.length || (last && read.time < last.time - MAX_SHIFT)) {
-        this.#opening = []
-        this.#closing = []
-        this.#frames = []
-      }
-      this.#opening.push(read)
-    } else if (part === 'closing' && this.#opening.length) this.#closing.push(read)
-  }
-
-  #finish(): Progress {
-    const sizes: Run['sizes'] = [settledSize(this.#opening), settledSize(this.#closing)]
-    const wrong = misplaced('end', sizes[1])
-    if (wrong) return wrong
-    const offset = offsetOf(this.#opening)
-    const shift = offsetOf(this.#closing) - offset
-    if (Math.abs(shift) > MAX_SHIFT) return failed(`The clocks moved apart by ${Math.round(shift)} ms.`)
-    const first = SHOWINGS[0].from
-    const during = this.#frames.filter(({ start }) => start - offset >= first && start - offset < CLOSING)
-    if (!during.length) return failed('No frames arrived during the film.')
-    return {
-      phase: 'done',
-      run: {
-        readings: readingsOf(during, offset),
-        duration: median(during.map(({ start, end }) => end - start)),
-        fps: (during.length * 1000) / (CLOSING - first),
-        sizes,
-        shift,
-      },
-    }
-  }
-}
-
-function failed(reason: string): Progress {
-  return { phase: 'failed', reason }
-}
-
-function misplaced(when: 'start' | 'end', size: number): Progress | undefined {
-  const advice = adviceFor(size)
-  return advice ? failed(`At the ${when} of the film the phone was too ${size < MIN_SIZE ? 'far away' : 'close'}. ${advice}`) : undefined
-}
-
-function readingsOf(frames: Examined[], offset: number): Reading[] {
-  const readings: Reading[] = CARDS.map(() => ({ times: [], frames: 0, read: 0 }))
-  for (const { card, from, to } of SHOWINGS) {
-    const { format, text } = CARDS[card]
-    const reading = readings[card]
-    const between = (first: number, last: number) => frames.filter(({ start }) => start - offset >= first && start - offset < last)
-    const hasCard = ({ barcodes }: Examined) => barcodes.some((code) => code.format === format && code.text === text)
-    const soonest = between(from - EARLY, to + LATE).find(hasCard)
-    if (soonest) reading.times.push(soonest.end - offset - from)
-    const inView = between(from + SETTLED, to)
-    reading.frames += inView.length
-    reading.read += inView.filter(hasCard).length
-  }
-  return readings
-}
-
-/** Camera pixels per module of a card. */
-export function pixelsOf({ drawing }: Card, { sizes: [first, last] }: Run): number {
-  return (drawing.scale * (first + last)) / 2
-}
-
-/** In camera pixels per module. */
-export interface Smallest {
-  kind: Kind
-  /** The smallest size of the series that was read in at least half of the frames. */
-  read?: number
-  /** The next smaller size that the series has, which was not. */
-  missed?: number
-}
-
-export function smallestOf(run: Run): Smallest[] {
-  return KINDS.map((kind) => {
-    const steps = CARDS.map((card, i) => ({ card, ...run.readings[i], pixels: pixelsOf(card, run) }))
-      .filter(({ card }) => card.series === kind)
-      .sort((a, b) => a.pixels - b.pixels)
-    const first = steps.findIndex(({ frames, read }) => frames > 0 && read * 2 >= frames)
-    return { kind, read: steps[first]?.pixels, missed: steps[(first < 0 ? steps.length : first) - 1]?.pixels }
+  const toCamera = homography(pairs)
+  return MEASURED.flatMap((card) => {
+    const corners = cornersOf(card).map(toCamera)
+    if (!corners.every(({ x, y }) => x >= 0 && y >= 0 && x <= size.width && y <= size.height)) return []
+    const [a, b, c, d] = corners
+    const width = (Math.hypot(b.x - a.x, b.y - a.y) + Math.hypot(c.x - d.x, c.y - d.y)) / 2
+    return [{ card, pixels: (card.scale * width) / card.width, read: find(barcodes, card) !== undefined }]
   })
+}
+
+/** Collects frames until there are enough. After `done`, start with a new recorder. */
+export class Recorder {
+  #sightings: Sighting[] = []
+  #usable = 0
+  /** Times of all frames since the first usable one. */
+  #times: Pick<Examined, 'at' | 'duration'>[] = []
+
+  add(frame: Examined): Progress {
+    const progress = (phase: 'other-version' | 'looking' | 'partly' | 'good') => ({ phase, part: this.#usable / ENOUGH })
+    if (frame.barcodes.some((code) => (versionIn(code) ?? VERSION) !== VERSION)) return progress('other-version')
+    const sightings = sightingsIn(frame)
+    if (sightings || this.#usable) this.#times.push(frame)
+    if (!sightings) return progress('looking')
+    this.#sightings.push(...sightings)
+    this.#usable++
+    if (this.#usable >= ENOUGH) return { phase: 'done', run: this.#finish() }
+    return progress(sightings.length < MEASURED.length ? 'partly' : 'good')
+  }
+
+  #finish(): Run {
+    const times = this.#times
+    return {
+      sightings: this.#sightings,
+      duration: median(times.map(({ duration }) => duration)),
+      fps: ((times.length - 1) * 1000) / (times[times.length - 1].at - times[0].at),
+    }
+  }
+}
+
+/** The size that best divides read from not read, in camera pixels per module. */
+export interface Split {
+  /** The nearest sizes on both sides of it. One is missing when all sizes are on the other side. */
+  below?: number
+  above?: number
+  /** The share of sightings on the wrong side: read although smaller, or not read although larger. */
+  wrong: number
+}
+
+export function splitOf({ sightings }: Run, kind: Kind): Split {
+  const sorted = sightings.filter(({ card }) => card.role === kind).sort((a, b) => a.pixels - b.pixels)
+  // At first everything is above the split.
+  let wrong = sorted.filter(({ read }) => !read).length
+  let best = { at: 0, wrong }
+  sorted.forEach(({ read }, i) => {
+    wrong += read ? 1 : -1
+    if (wrong < best.wrong) best = { at: i + 1, wrong }
+  })
+  return { below: sorted[best.at - 1]?.pixels, above: sorted[best.at]?.pixels, wrong: sorted.length ? best.wrong / sorted.length : 0 }
 }

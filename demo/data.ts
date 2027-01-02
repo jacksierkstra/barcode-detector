@@ -8,7 +8,7 @@ export interface Data {
   benchmark: {
     version: string
     commit: string
-    /** The symbols of `CARDS` in `film.ts`, in the same order. */
+    /** The symbols of `CARDS` in `chart.ts`, in the same order. */
     cards: SymbolData[]
     /** Holds the address of the phone's page. */
     phonePage: SymbolData

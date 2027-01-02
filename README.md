@@ -124,11 +124,11 @@ Blood records before each trap; `make KEEP_TRAPS=1` keeps it, for debugging.
 ## Benchmark your phone
 
 Open [the benchmark page](https://jacksierkstra.github.io/barcode-detector/benchmark.html) on a computer and scan its code
-with a phone. The computer plays a fixed film of barcodes, which differ in format, contrast, angle and size. The phone reports
-in how many frames it read each one, how long the first read took, and the smallest size it read, in camera pixels per module.
-A run from too far away or too close does not count. You can submit the results as a GitHub issue.
+with a phone. The computer shows a chart with barcodes of several sizes, a faint one and a turned one. Move the phone slowly
+closer and further away; after about 15 seconds it reports the smallest size it read of 1D, QR and Data Matrix codes, in
+camera pixels per module, and the time per frame. You can submit the results as a GitHub issue.
 
-Compare results of the same set only. `demo/film.ts` defines the set.
+Compare results of the same chart version only. `demo/chart.ts` defines the chart.
 
 ## Limits
 

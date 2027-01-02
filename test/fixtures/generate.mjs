@@ -1,6 +1,7 @@
 // Regenerates fixtures.json with zint, which prints each symbol as a grid of modules.
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
+import { VERSION } from '../../demo/chart.ts'
 
 const ascii = (n) => Array.from({ length: n }, (_, i) => String.fromCharCode(33 + ((i * 7) % 90))).join('')
 const digits = (n) => Array.from({ length: n }, (_, i) => (i * 7 + 3) % 10).join('')
@@ -35,7 +36,8 @@ cases.push(['qr_code', 'QRCODE', digits(7000), '--vers=40', '--secure=1'])
 // For the benchmark: within a series only the size on the screen may differ, so each has symbols with the same number of modules.
 for (const upc of ['614141000036', '042100005264']) cases.push(['upc_a', 'UPCA', upc])
 for (const step of [1, 2, 3, 4]) cases.push(['qr_code', 'QRCODE', `benchmark step ${step}`, '--vers=10', '--secure=2'])
-for (const step of [1, 2, 3, 4, 5]) cases.push(['data_matrix', 'DATAMATRIX', `benchmark step ${step}`, '--vers=6'])
+for (const step of [1, 2, 3, 4, 5, 6]) cases.push(['data_matrix', 'DATAMATRIX', `benchmark step ${step}`, '--vers=6'])
+for (const ref of [1, 2]) cases.push(['qr_code', 'QRCODE', `chart ${VERSION} ref ${ref}`, '--vers=3', '--secure=2'])
 
 /** Bearer bars: a frame four modules thick, twelve from the symbol. The dump leaves them out. */
 const framed = (row) => ['F'.repeat(row.length + 8), ...Array(10).fill(`F000${row}000F`), 'F'.repeat(row.length + 8)].flatMap((line) => Array(4).fill(line))
