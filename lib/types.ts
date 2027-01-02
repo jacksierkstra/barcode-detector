@@ -93,6 +93,20 @@ export interface FrameDetector {
   close(): void
 }
 
+/** The picture to ask a camera for, in landscape. The browser picks the nearest that it has. */
+export interface CameraSize {
+  /** Defaults to 1920. */
+  width?: number
+  /** Defaults to 1080. */
+  height?: number
+}
+
+export interface ZoomRange {
+  min: number
+  max: number
+  step: number
+}
+
 export type WasmSource = string | URL | Response | BufferSource | WebAssembly.Module
 
 export interface DetectorOptions {

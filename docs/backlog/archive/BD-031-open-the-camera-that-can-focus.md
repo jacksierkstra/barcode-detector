@@ -3,7 +3,7 @@ id: BD-031
 title: Open the rear camera that can focus
 area: lib
 priority: P1
-status: todo
+status: done
 depends_on: []
 required_context: [docs/adr/0002-typescript-layer-with-scanner-and-worker.md]
 optional_context: []
@@ -91,3 +91,24 @@ No other briefs. The last check needs the owner's phone and a deployed page.
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+Delivered 2027-01-02. `openCamera` in `lib/camera.ts` opens the browser's choice of rear camera, and tries the others when that one
+offers focus modes but not `continuous`. `zoomRange` and `setZoom` are separate functions, so a slider can use them too.
+
+Checked on the Galaxy S25 with a local build, over remote debugging:
+
+- The demo opened camera 0 by itself and read both the Code 128 and the Data Matrix, at 42 to 45 ms per frame.
+- From one spot, with about 2 pixels per module at zoom 1. The distance was not measured:
+
+| Round | Zoom 1: Code 128 / Data Matrix / frames | Zoom 2: Code 128 / Data Matrix / frames |
+|---|---:|---:|
+| 1 | 73 / 86 / 86 | 0 / 99 / 99 |
+| 2 | 56 / 75 / 75 | 0 / 74 / 78 |
+| 3 | 0 / 3 / 78 | 12 / 52 / 77 |
+
+- At zoom 2 the Code 128 was partly outside the picture in the frame that was kept from round 1. Why round 3 was poor is not known: no
+  frame of it was kept. So these numbers say little about zoom itself. The owner then chose zoom 1 for the start of the demo.
+- The outlines of both codes at zoom 1, and of the Data Matrix at zoom 2, were where the codes are.
+- Starting takes longer: 949 to 998 ms, against 386 to 432 ms for the browser's choice, four times each.
+- Not tried: a resolution of 3840×2160, and other phones.
+- The chart page still uses the browser's choice, which is camera 2 on this phone. BD-024 should decide whether it changes.

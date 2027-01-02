@@ -1,7 +1,7 @@
 // Compiled, never run: `tsc -p test` checks the published types the way a consumer sees them.
 import {
-  BarcodeFormat, createDetector, EventType, ScanMode, Scanner, StopReason,
-  type Barcode, type FrameDetector, type ScannerOptions,
+  BarcodeFormat, createDetector, EventType, openCamera, ScanMode, Scanner, setZoom, StopReason, zoomRange,
+  type Barcode, type FrameDetector, type ScannerOptions, type ZoomRange,
 } from '@jacksierkstra/barcode-detector'
 
 const options: ScannerOptions = {
@@ -24,7 +24,10 @@ scanner.addEventListener(EventType.Stop, ({ reason, type: name }) => {
   // @ts-expect-error not a stop reason
   if (reason === 'finished') return
 })
-scanner.start(new MediaStream())
+const camera: MediaStream = await openCamera({ width: 1280 })
+zoomRange(camera) satisfies ZoomRange | undefined
+await setZoom(camera, 2) satisfies number
+scanner.start(camera)
 scanner.start(document.createElement('video'))
 scanner.start(new ReadableStream<VideoFrame>())
 scanner.start({ data: new Uint8Array(1), width: 1, height: 1 })

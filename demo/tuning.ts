@@ -1,5 +1,4 @@
 import { BarcodeFormat, DEFAULT_FORMATS, ScanMode, type Region, type ScannerOptions } from '@jacksierkstra/barcode-detector'
-import { CAMERA } from './camera.ts'
 import { FORMAT_NAMES } from './results.ts'
 import { element } from './dom.ts'
 
@@ -43,8 +42,8 @@ export function settingsOf(form: HTMLFormElement): Settings {
 
 const keyOf = (object: Record<string, string>, value: string) => Object.keys(object).find((key) => object[key] === value)
 
-/** The TypeScript that scans with these settings. */
-export function codeFor({ scanner, worker }: Settings): string {
+/** The TypeScript that scans with these settings, and with this zoom where the camera has one. */
+export function codeFor({ scanner, worker }: Settings, zoom: number): string {
   const { mode, formats, region, maxSize, maxFps } = scanner
   const options = [
     mode && `mode: ScanMode.${keyOf(ScanMode, mode)}`,
@@ -53,7 +52,7 @@ export function codeFor({ scanner, worker }: Settings): string {
     maxSize && `maxSize: ${maxSize}`,
     `maxFps: ${maxFps}`,
   ].filter(Boolean)
-  const names = [formats && 'BarcodeFormat', 'createDetector', 'EventType', mode && 'ScanMode', 'Scanner'].filter(Boolean)
+  const names = [formats && 'BarcodeFormat', 'createDetector', 'EventType', 'openCamera', mode && 'ScanMode', 'Scanner', zoom !== 1 && 'setZoom'].filter(Boolean)
   return `import { ${names.join(', ')} } from '@jacksierkstra/barcode-detector'
 
 const detector = await createDetector(${worker ? '{ worker: true }' : ''})
@@ -67,11 +66,6 @@ scanner.addEventListener(EventType.Detect, ({ barcodes }) => {
   }
 })
 
-scanner.start(await navigator.mediaDevices.getUserMedia({
-  video: {
-    facingMode: '${CAMERA.facingMode}',
-    width: { ideal: ${CAMERA.width.ideal} },
-    height: { ideal: ${CAMERA.height.ideal} },
-  },
-}))`
+const camera = await openCamera()${zoom === 1 ? '' : `\nawait setZoom(camera, ${zoom})`}
+scanner.start(camera)`
 }

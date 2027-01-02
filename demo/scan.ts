@@ -1,6 +1,6 @@
 // The phone's side of the benchmark: follows the chart and reports the sizes.
 import { createDetector, EventType, Scanner, type FrameDetector } from '@jacksierkstra/barcode-detector'
-import { cameraMessage, openCamera } from './camera.ts'
+import { cameraMessage, feedOf } from './camera.ts'
 import { costOf } from './cost.ts'
 import { loadData } from './data.ts'
 import { byId } from './dom.ts'
@@ -17,6 +17,9 @@ const progress = byId('progress', HTMLProgressElement)
 const results = byId('results-panel', HTMLElement)
 const table = byId('readings', HTMLTableElement)
 const speed = byId('speed-line', HTMLElement)
+
+/** The browser's own choice of camera, not `openCamera`: another camera would make runs incomparable with earlier ones. */
+const CAMERA = { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
 
 /** Ends the run that is going on. */
 let end: ((message: string) => void) | undefined
@@ -91,7 +94,8 @@ start.addEventListener('click', async () => {
   status.textContent = 'Starting the camera.'
   let feed: Feed | undefined
   try {
-    feed = await openCamera()
+    if (!navigator.mediaDevices) throw new Error('this page is not on a secure connection')
+    feed = await feedOf(await navigator.mediaDevices.getUserMedia({ video: CAMERA }))
     const detector = await createDetector({ worker: true })
     // A phone that dims its screen also stops the camera. Not every browser can prevent it.
     const awake = await navigator.wakeLock?.request('screen').catch(() => undefined)

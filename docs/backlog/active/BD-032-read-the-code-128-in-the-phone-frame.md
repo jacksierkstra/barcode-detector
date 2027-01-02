@@ -6,7 +6,7 @@ priority: P2
 status: todo
 depends_on: []
 required_context: [src/AGENTS.md, docs/research/comparison-with-zxing-cpp.md]
-optional_context: [docs/backlog/active/BD-031-open-the-camera-that-can-focus.md]
+optional_context: [docs/backlog/archive/BD-031-open-the-camera-that-can-focus.md]
 estimate: M
 touches_harness: true
 ---
@@ -39,12 +39,12 @@ are no longer a goal.
 
 - Lower `MARGIN`, or accept fewer agreeing lines or a wrong check symbol.
 - Enlarge, turn or crop the frame to make it readable.
-- Commit a picture that shows more than the label, or without the owner's approval.
+- Commit a picture that shows more than the label with the Code 128. On 2027-01-02 the owner approved a grey crop of just that label.
 
 ## Deliver
 
 - The cause, and a fix in `src/`.
-- A test with the frame, or the part of it that the owner approves.
+- A test with the grey crop of the label, and a check of the whole frame on the owner's computer.
 - The README's limits, where they change.
 
 ## Acceptance Criteria
@@ -66,7 +66,7 @@ are no longer a goal.
 
 ## Dependencies
 
-No other briefs. Needs the frame on the owner's computer, and the owner's approval to commit it.
+No other briefs. Needs the frame on the owner's computer.
 
 ## Verification
 

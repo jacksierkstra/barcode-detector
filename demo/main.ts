@@ -1,5 +1,5 @@
-import { StopReason } from '@jacksierkstra/barcode-detector'
-import { cameraMessage, openCamera } from './camera.ts'
+import { openCamera, StopReason } from '@jacksierkstra/barcode-detector'
+import { cameraMessage, feedOf } from './camera.ts'
 import { loadData } from './data.ts'
 import { byId, copyButton } from './dom.ts'
 import type { Feed } from './feed.ts'
@@ -12,6 +12,7 @@ import { Stage } from './stage.ts'
 import { median } from './stats.ts'
 import { startTorture } from './torture.ts'
 import { addFormats, codeFor, settingsOf } from './tuning.ts'
+import { ZoomControl } from './zoom.ts'
 
 type SourceName = 'scene' | 'camera' | 'image'
 
@@ -26,6 +27,9 @@ const samples = byId('samples', HTMLElement)
 const cameraHint = byId('camera-hint', HTMLElement)
 const drop = byId('stage', HTMLElement)
 const results = new Results(byId('results', HTMLElement), byId('no-results', HTMLElement))
+
+const showCode = () => (code.textContent = codeFor(settingsOf(form), zoom.value))
+const zoom = new ZoomControl(showCode)
 
 const kilobytes = (bytes: number) => `${Math.round(bytes / 1024)} KB`
 byId('size-wasm', HTMLElement).textContent = kilobytes(sizes.wasm)
@@ -68,6 +72,7 @@ function markSource(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-source]')) button.ariaPressed = String(button.dataset.source === source)
   samples.hidden = source !== 'image'
   cameraHint.hidden = source !== 'camera'
+  zoom.show(source === 'camera')
 }
 
 async function show(name: SourceName, open: () => Feed | Promise<Feed>, explain: (error: unknown) => string): Promise<void> {
@@ -86,10 +91,16 @@ async function show(name: SourceName, open: () => Feed | Promise<Feed>, explain:
 }
 
 const showScene = () => show('scene', () => new Scene(symbols), String)
+const showCamera = async () => {
+  let camera: MediaStream | undefined
+  await show('camera', async () => feedOf((camera = await openCamera())), cameraMessage)
+  // The visitor may have moved on meanwhile, which closes the camera.
+  if (camera?.active) await zoom.attach(camera)
+}
 const showFile = (file: Blob) => show('image', () => openFile(file), () => 'The browser cannot read this file as an image.')
 const OPEN: Record<SourceName, () => Promise<void>> = {
   scene: showScene,
-  camera: () => show('camera', openCamera, cameraMessage),
+  camera: showCamera,
   image: () => show('image', () => openSample('label', symbols), String),
 }
 
@@ -122,7 +133,7 @@ form.addEventListener('change', ({ target }) => {
   // Without any format there is nothing to look for, so the last one stays on.
   if (target instanceof HTMLInputElement && target.name === 'format' && !form.querySelector('[name=format]:checked')) target.checked = true
   const settings = settingsOf(form)
-  code.textContent = codeFor(settings)
+  showCode()
   fresh()
   void stage.configure(settings)
 })
@@ -131,7 +142,7 @@ again.addEventListener('click', () => {
   fresh()
   void stage.restart()
 })
-code.textContent = codeFor(settingsOf(form))
+showCode()
 byId('code-panel', HTMLElement).append(copyButton(() => code.textContent ?? ''))
 
 await Promise.all([showScene(), startTorture(symbols)])

@@ -12,14 +12,9 @@ export function cameraMessage(error: unknown): string {
   return MESSAGES[name] ?? `The camera did not start: ${message}`
 }
 
-/** Enough pixels to read a product's barcode from where a phone can still focus. */
-export const CAMERA = { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
-
-export async function openCamera(): Promise<Feed> {
-  // Browsers only offer the camera on https and localhost.
-  if (!navigator.mediaDevices) throw new Error('this page is not on a secure connection')
+/** Plays an open camera. The feed closes it, also when playing fails. */
+export async function feedOf(camera: MediaStream): Promise<Feed> {
   const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true })
-  const camera = await navigator.mediaDevices.getUserMedia({ video: CAMERA })
   const close = () => {
     for (const track of camera.getTracks()) track.stop()
     video.srcObject = null

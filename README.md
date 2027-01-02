@@ -7,7 +7,7 @@
 
 A small barcode reader written in [Blood](https://github.com/anomalyco/blood) and compiled to
 WebAssembly, with a typed, event-based API in TypeScript for browsers and Node. The WebAssembly file is 78 KB
-(37 KB gzipped) with no imports and no SIMD; the compiled TypeScript adds 9 KB gzipped. No dependencies.
+(37 KB gzipped) with no imports and no SIMD; the compiled TypeScript adds 10 KB gzipped. No dependencies.
 
 **[Try the demo](https://jacksierkstra.github.io/barcode-detector/)** with your camera or an image.
 
@@ -22,7 +22,7 @@ npm install @jacksierkstra/barcode-detector
 ## Scan a camera or video
 
 ```ts
-import { BarcodeFormat, createDetector, EventType, ScanMode, Scanner, StopReason } from '@jacksierkstra/barcode-detector'
+import { BarcodeFormat, createDetector, EventType, openCamera, ScanMode, Scanner, StopReason } from '@jacksierkstra/barcode-detector'
 
 const detector = await createDetector({ worker: true })
 const scanner = new Scanner(detector, { mode: ScanMode.Single, formats: [BarcodeFormat.Ean13], timeout: 10_000 })
@@ -34,11 +34,16 @@ scanner.addEventListener(EventType.Stop, ({ reason }) => {
   camera.getTracks().forEach((track) => track.stop())
 })
 
-const camera = await navigator.mediaDevices.getUserMedia({
-  video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
-})
+const camera = await openCamera()
 scanner.start(camera)
 ```
+
+`openCamera({ width, height })` opens a rear camera at 1920×1080 or the size you give, one with autofocus if the browser tells
+which has it. `getUserMedia` with just `facingMode: 'environment'` may give one without: Chrome on a Galaxy S25 does, and
+its picture of a small barcode stays blurred at any useful distance. Finding the right one means opening the cameras one by one.
+
+Small codes need distance to be sharp and zoom to be large enough. `zoomRange(camera)` gives the `min`, `max` and `step`, or
+`undefined` if the camera cannot zoom. `setZoom(camera, 2)` zooms within that range, and does nothing without one.
 
 `start` takes a camera `MediaStream`, a `<video>`, a `ReadableStream` of images, or one image. The scanner never
 opens or stops the camera. While the page is hidden, the browser delivers no video frames, so scanning a camera or

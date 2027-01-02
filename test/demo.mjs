@@ -51,6 +51,43 @@ async function visit(want) {
     await until('the picture', () => !$('#view video'))
     if (srcObject.active) throw new Error('the camera is still on')
   })
+  const dropUnreadable = async () => {
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(new File(['no image'], 'x.txt'))
+    $('#stage').dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }))
+    await until('a message', () => /cannot read/.test($('#status').textContent))
+  }
+  const { getCapabilities, applyConstraints } = MediaStreamTrack.prototype
+  /** Opens the camera as one with this zoom, and collects what it is asked. */
+  const cameraWith = async (zoom) => {
+    const asked = []
+    MediaStreamTrack.prototype.getCapabilities = function () { return { ...getCapabilities.call(this), zoom } }
+    MediaStreamTrack.prototype.applyConstraints = async ({ advanced }) => void asked.push(advanced[0].zoom)
+    $('[data-source=camera]').click()
+    await until('the camera code', () => texts().includes(want))
+    return asked
+  }
+  await check('camera that zooms', async () => {
+    const asked = await cameraWith({ min: 1, max: 8, step: 0.1 })
+    await until('the zoom control', () => !$('#zoom-panel').hidden && $('#zoom').value === '1')
+    if ($('#code').textContent.includes('setZoom')) throw new Error($('#code').textContent)
+    set('#zoom', '3.5')
+    await until('the new zoom', () => $('#zoom-value').value === '3.5×')
+    if (String(asked) !== '1,3.5') throw new Error(`asked for ${asked}`)
+    if (!$('#code').textContent.includes('setZoom(camera, 3.5)')) throw new Error($('#code').textContent)
+    await dropUnreadable()
+    if ($('#zoom-panel').hidden) throw new Error('the camera stayed, but its control is gone')
+    $('[data-source=image]').click()
+    if (!$('#zoom-panel').hidden) throw new Error('the control is still there')
+    await until('the picture', () => !$('#view video'))
+  })
+  await check('camera that does not zoom', async () => {
+    const asked = await cameraWith(undefined)
+    if (!$('#zoom-panel').hidden || asked.length) throw new Error(`asked for ${asked}`)
+    Object.assign(MediaStreamTrack.prototype, { getCapabilities, applyConstraints })
+    $('[data-source=image]').click()
+    await until('the picture', () => !$('#view video'))
+  })
   await check('sample label', () => until('three codes', () => texts().length === 3))
   for (const name of ['tilted', 'faint']) await check(`sample ${name}`, async () => {
     $(`[data-sample=${name}]`).click()
@@ -66,12 +103,7 @@ async function visit(want) {
     $('#stage').dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }))
     await until('its code', () => texts().includes(want))
   })
-  await check('unreadable file', async () => {
-    const dataTransfer = new DataTransfer()
-    dataTransfer.items.add(new File(['no image'], 'x.txt'))
-    $('#stage').dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }))
-    await until('a message', () => /cannot read/.test($('#status').textContent))
-  })
+  await check('unreadable file', dropUnreadable)
   await check('options reach the scanner', async () => {
     $('[data-source=scene]').click()
     await until('six formats', () => formats().size === 6)
