@@ -15,7 +15,8 @@ const QR_BLOCKS: [[u8; 40]; 4] = [
 ]
 const ALNUM: str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
 const MAX_FINDERS: u64 = 24
-const MAX_ATTEMPTS: u64 = 60
+/// In a grid of eight equal codes, more than 60 wrong groups of finders can look better than the right ones.
+const MAX_ATTEMPTS: u64 = 200
 
 @derive(Copy)
 priv struct Finder { at: Point, module: f64, hits: f64 }
@@ -246,6 +247,8 @@ priv fn read_qr(b: Bitmap, a: Finder, r: Finder, d: Finder, field: Field) -> Opt
             Point { x: (r.at.x * wr + d.at.x * wd - a.at.x) / w, y: (r.at.y * wr + d.at.y * wd - a.at.y) / w }
         }
         let bent = quad_to_quad(finder_quad(s, s - 3.5), [a.at, r.at, corner, d.at])
+        // Most groups in a grainy picture are chance. The search for an alignment pattern is too slow to try on those.
+        if !finders_fit(b, bent, s) { continue }
         if version > 1 {
             for p in find_alignment(b, bent.at(s - 6.5, s - 6.5), ux, vx, 4.0 + s / 10.0) {
                 let exact = quad_to_quad(finder_quad(s, s - 6.5), [a.at, r.at, p, d.at])
@@ -257,6 +260,22 @@ priv fn read_qr(b: Bitmap, a: Finder, r: Finder, d: Finder, field: Field) -> Opt
         if read_qr_grid(b, square, size, field) is .Some(f) { return .Some(f) }
     }
     .None
+}
+
+/// Whether three quarters of the modules in the finder patterns have the right colour.
+priv fn finders_fit(b: Bitmap, h: Homography, size: f64) -> bool {
+    let near: f64 = 3.5
+    let far = size - near
+    let right: u64 = 0
+    for (cx, cy) in [(near, near), (far, near), (near, far)] {
+        for y in -3i64..4 {
+            for x in -3i64..4 {
+                let ring = std.num.max(x.abs(), y.abs())
+                if b.dark_at(h.at(cx + x.to_f64(), cy + y.to_f64())) == (ring != 2) { right += 1 }
+            }
+        }
+    }
+    right * 4 >= 3 * 49 * 3
 }
 
 /// Module coordinates of the three finder centres, with `far` for the fourth reference point.

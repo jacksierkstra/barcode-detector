@@ -191,6 +191,14 @@ test('several symbols in one frame, each at its place', async () => {
   }
 })
 
+test('eight equal QR Codes in a grid, where finders of different codes line up too', async () => {
+  const symbol = fixtures.find((f) => f.format === 'qr_code' && f.text === '12345678')
+  const { data: code, width: w, height: h } = render(symbol, { scale: 4, angle: 5 })
+  const data = Uint8Array.from({ length: w * 4 * h * 2 }, (_, i) => code[(Math.floor(i / (w * 4)) % h) * w + (i % w)])
+  const codes = await detector.detect({ data, width: w * 4, height: h * 2 })
+  assert.deepEqual(texts(codes), Array(8).fill(`qr_code ${symbol.text}`))
+})
+
 test('only the requested formats are reported', async () => {
   const image = render(pick('upc_a'))
   assert.deepEqual(texts(await detector.detect(image, { formats: ['upc_a'] })), [`upc_a ${pick('upc_a').text}`])
