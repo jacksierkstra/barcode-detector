@@ -34,3 +34,5 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | BD-028 | Read 2D codes in faint and grainy pictures | todo | P2 |
 | BD-029 | Read 1D codes in strong perspective | todo | P2 |
 | BD-030 | Read the QR Code in the phone photo | done | P2 |
+| BD-031 | Focus and zoom the camera for small 1D codes | todo | P1 |
+| BD-032 | Read Code 128 with small, soft bars | todo | P2 |
