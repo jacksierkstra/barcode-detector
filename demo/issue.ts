@@ -13,6 +13,8 @@ export interface Setup {
   browser: string
   camera: { width: number; height: number; frameRate?: number }
   cost: Cost
+  /** Ways to get camera frames, compared. */
+  routes: string[]
 }
 
 export const COLUMNS = ['Barcode', 'Pixels per module', 'Frames read']
@@ -64,7 +66,7 @@ export function markdownTable(columns: string[], rows: string[][]): string[] {
 }
 
 /** The issue in Markdown. */
-export function bodyOf(run: Run, { version, commit, model, browser, camera, cost }: Setup): string {
+export function bodyOf(run: Run, { version, commit, model, browser, camera, cost, routes }: Setup): string {
   const rate = camera.frameRate ? ` at ${Math.round(camera.frameRate)} fps` : ''
   return [
     `Phone: ${model}`,
@@ -80,6 +82,10 @@ export function bodyOf(run: Run, { version, commit, model, browser, camera, cost
     `- Detector: ${speedLine(run, cost)}`,
     `- Camera: ${camera.width}×${camera.height}, ${camera.width < camera.height ? 'portrait' : 'landscape'}${rate}`,
     `- Browser: ${browser}`,
+    '',
+    'Ways to get the frames, compared for BD-020:',
+    '',
+    ...routes.map((line) => `- ${line}`),
   ].join('\n')
 }
 

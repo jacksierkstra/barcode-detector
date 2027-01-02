@@ -136,7 +136,7 @@ test('the issue has the results and fits in an address', () => {
   assert.ok(rows.includes('1D, faint,1.8 to 3.0,0% of 80'), rows.join('\n'))
   assert.ok(rows.includes('1D, turned 25°,1.8 to 3.0,100% of 80'), rows.join('\n'))
   assert.match(smallestLines(run).join('\n'), /^1D: (1\.9\d|2\.0\d), with 0% .*\nQR Code: under 1\.2\d, .*\nData Matrix: over (3\.9\d|4\.00), /)
-  const body = bodyOf(run, { version: '1.2.3', commit: '0123456789', model: 'Phone', browser: 'x'.repeat(250), camera: { width: 1080, height: 1920, frameRate: 30 }, cost: { pixels: 40, decoding: 20 } })
+  const body = bodyOf(run, { version: '1.2.3', commit: '0123456789', model: 'Phone', browser: 'x'.repeat(250), camera: { width: 1080, height: 1920, frameRate: 30 }, cost: { pixels: 40, decoding: 20 }, routes: Array(6).fill('y'.repeat(250)) })
   assert.match(body, /1080×1920, portrait at 30 fps/)
   assert.match(body, /8\.0 ms per frame, 25\.0 frames per second\. Of a frame, 40\.0 ms to get the pixels and 20\.0 ms to decode/)
   const url = issueUrl(titleOf(run), body)

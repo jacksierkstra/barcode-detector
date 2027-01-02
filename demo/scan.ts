@@ -7,6 +7,7 @@ import { byId } from './dom.ts'
 import type { Feed } from './feed.ts'
 import { bodyOf, COLUMNS, rowsOf, smallestLines, speedLine, titleOf, type Setup } from './issue.ts'
 import { modelOf, rowOf, showResults } from './report.ts'
+import { compareRoutes } from './routes.ts'
 import { Recorder, type Progress, type Run } from './score.ts'
 
 const { benchmark } = await loadData()
@@ -37,9 +38,9 @@ const MESSAGES: Record<Exclude<Progress['phase'], 'done'>, string> = {
   good: 'Good. Move slowly closer and further away until the bar is full.',
 }
 
-async function report(run: Run, { camera, cost }: Pick<Setup, 'camera' | 'cost'>): Promise<void> {
+async function report(run: Run, { camera, cost, routes }: Pick<Setup, 'camera' | 'cost' | 'routes'>): Promise<void> {
   const { version, commit } = benchmark
-  const body = bodyOf(run, { version, commit, camera, cost, model: await modelOf(), browser: navigator.userAgent })
+  const body = bodyOf(run, { version, commit, camera, cost, routes, model: await modelOf(), browser: navigator.userAgent })
   table.replaceChildren(rowOf('th', COLUMNS), ...rowsOf(run).map((cells) => rowOf('td', cells)))
   speed.textContent = `${speedLine(run, cost)}.`
   showResults(smallestLines(run), titleOf(run), body)
@@ -63,12 +64,16 @@ function follow(feed: Feed, detector: FrameDetector, awake?: WakeLockSentinel): 
   const finish = async (run: Run) => {
     finished = true
     scanner.stop()
-    status.textContent = 'Measuring what a frame costs.'
+    status.textContent = 'Measuring what a frame costs. Keep the chart in the picture for another 25 seconds.'
     try {
-      const cost = await costOf(feed.element as HTMLVideoElement, feed.size(), detector)
+      const video = feed.element as HTMLVideoElement
+      const cost = await costOf(video, feed.size(), detector)
+      const routes = await compareRoutes(video, detector)
+      // Hidden meanwhile: the visitor already knows that the run does not count.
+      if (!end) return
       const camera = cameraOf(feed)
-      end?.('Done.')
-      await report(run, { camera, cost })
+      end('Done.')
+      await report(run, { camera, cost, routes })
     } catch (error) {
       // When the page was hidden meanwhile, the visitor already knows.
       end?.(`Measuring failed: ${error instanceof Error ? error.message : error}`)

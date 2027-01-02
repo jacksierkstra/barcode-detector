@@ -32,6 +32,10 @@ The first two were measured separately, after the film, so they do not add up ex
 - **Waiting:** at 60 fps the next camera frame should come within 17 ms. The cause of the 27 ms is unknown. `videoFrames` in
   `lib/frames.ts` asks for the next frame only after the previous one is done and `pace` has passed.
 
+- **Measured before the change:** the two runs in BD-024's outcome, 12.7 and 13.4 frames per second.
+- **Comparison on the phone:** the owner chose on 2027-01-02 to measure through the published benchmark. `demo/routes.ts` runs after the
+  chart and compares the picture that the library takes now, a `VideoFrame` of the video, and the camera's own stream. Its lines are in the issue.
+
 ## Must Follow
 
 - `touches_harness` is set for additions to the scanner and browser tests. No existing condition may get weaker.
@@ -50,6 +54,7 @@ The first two were measured separately, after the film, so they do not add up ex
 - The grey route for `<video>` and camera sources, with and without the worker, if it is faster on a phone.
 - The cause of the waiting, and a fix if it is in `lib/`.
 - The README's advice on speed, where it changes.
+- `demo/routes.ts` and what uses it are gone, once the choice is made.
 
 ## Acceptance Criteria
 

@@ -54,7 +54,7 @@ async function visit() {
     navigator.mediaDevices.getUserMedia = async () => camera.captureStream(30)
     await until('the phone', 10, () => !$('#start').disabled)
     $('#start').click()
-    await until('the results', 40, () => !$('#results-panel').hidden)
+    await until('the results', 70, () => !$('#results-panel').hidden)
   })
   await check('the real sizes were found', () => {
     const lines = [...document.querySelectorAll('#summary li')].map((line) => line.textContent)
@@ -71,8 +71,13 @@ async function visit() {
     if (!url.href.startsWith('https://github.com/jacksierkstra/barcode-detector/issues/new?')) throw new Error(url.href)
     if (url.searchParams.get('body') !== $('#issue-text').textContent) throw new Error('another text than the page shows')
   })
+  await check('the ways to get frames were compared', () => {
+    const lines = $('#issue-text').textContent.split('BD-020:')[1].trim().split('\n')
+    const starts = ['camera', 'frame', 'picture', 'video frame', 'stream']
+    if (lines.length !== starts.length || !starts.every((name, i) => lines[i].startsWith(`- ${name}: `) && !/NaN|Error/.test(lines[i]))) throw new Error(lines.join('\n'))
+  })
   await check('no errors', () => { if (problems.length) throw new Error(problems.join('; ')) })
   await fetch('/done', { method: 'POST', body: JSON.stringify(results) })
 }
 
-report(await runInChromium(serveSite('scan.html', `(${visit})()`), `${BASE}scan.html`, 75))
+report(await runInChromium(serveSite('scan.html', `(${visit})()`), `${BASE}scan.html`, 105))
