@@ -53,7 +53,7 @@ The first two were measured separately, after the film, so they do not add up ex
 
 ## Acceptance Criteria
 
-- Benchmark runs on the same phone, set and distance, before and after, show fewer ms per frame and more frames per second. The
+- Benchmark runs on the same phone and chart version, before and after, show fewer ms per frame and more frames per second. The
   outcome has both. A part that brings no gain is left out, and the outcome says so.
 - No card that was read before is missed after.
 - Browser tests cover a video on the new route and on the old one, with the same texts and corner points.
