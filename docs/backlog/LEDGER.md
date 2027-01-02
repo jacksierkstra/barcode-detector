@@ -27,7 +27,7 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | BD-021 | Read EAN and UPC codes whose bars look too thin | done | P1 |
 | BD-022 | Replace the benchmark film with a still chart | done | P2 |
 | BD-023 | Look closer where a 1D code was almost read | done | P1 |
-| BD-024 | Check the still chart on a real phone | todo | P2 |
+| BD-024 | Check the still chart on a real phone | done | P2 |
 | BD-025 | Benchmark with frames that the phone generates | done | P2 |
 | BD-026 | Read easy Data Matrix codes in every frame | done | P2 |
 | BD-027 | Release to npm with release-please | done | P2 |
@@ -39,3 +39,4 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | BD-033 | Search grainy pictures for QR Codes faster | done | P1 |
 | BD-034 | Read Data Matrix codes in perspective | done | P2 |
 | BD-035 | Read Data Matrix codes across a shadow edge | done | P2 |
+| BD-036 | Measure sizes that do not depend on the distance | todo | P2 |
