@@ -15,6 +15,8 @@ const DM_SIZES: [[u16; 7]; 30] = [
 ]
 const C40_SHIFT2: str = "!\"#$%&'()*+,-./:;<=>?@[\\]^_"
 const MAX_BLOBS: u64 = 48
+/// What part of the border has to match, in thousandths.
+const MIN_SCORE: u64 = 750
 
 /// A horizontal stretch of dark pixels, `x1` exclusive.
 @derive(Copy)
@@ -325,20 +327,24 @@ priv fn dm_size(i: u64) -> [u64; 7] {
 @derive(Copy)
 priv struct Fit { size: u64, flip: bool, score: u64 }
 
-/// How well the border matches size `s`, in thousandths: solid L plus alternating top and right.
+/// How well the border matches size `s`, in thousandths: solid L plus alternating top and right. 0 if that is below
+/// `MIN_SCORE`, known halfway for most sizes that are wrong.
 priv fn border_score(b: Bitmap, h: Homography, s: [u64; 7]) -> u64 {
     let rows = s[0]
     let cols = s[1]
-    let hits: u64 = 0
+    let all = rows + cols
+    let misses: u64 = 0
     let x = 1.0 / cols.to_f64()
     let y = 1.0 / rows.to_f64()
-    for c in 0..cols {
-        if b.dark_at(h.at((c.to_f64() + 0.5) * x, 0.5 * y)) == (c % 2 == 0) { hits += 1 }
+    for i in 0..all {
+        let on_top = i < cols
+        let p = if on_top { h.at((i.to_f64() + 0.5) * x, 0.5 * y) } else { h.at(1.0 - 0.5 * x, ((i - cols).to_f64() + 0.5) * y) }
+        // Every symbol has an even number of columns, so `i` is as even as the row.
+        if b.dark_at(p) == ((i % 2 == 0) == on_top) { continue }
+        misses += 1
+        if misses * 1000 > all * (1000 - MIN_SCORE) { return 0 }
     }
-    for r in 0..rows {
-        if b.dark_at(h.at(1.0 - 0.5 * x, (r.to_f64() + 0.5) * y)) == (r % 2 == 1) { hits += 1 }
-    }
-    hits * 1000 / (rows + cols)
+    (all - misses) * 1000 / all
 }
 
 priv fn read_corner(b: Bitmap, corner: Point, up: Point, right: Point, field: Field) -> Option<Found> {
@@ -362,7 +368,7 @@ priv fn read_quad(b: Bitmap, quad: [Point; 4], field: Field) -> Option<Found> {
             if flip { stretch = tall * s[0].to_f64() / (wide * s[1].to_f64()) }
             if stretch < 0.6 || stretch > 1.67 { continue }
             let score = border_score(b, unit_to_quad(if flip { mirrored } else { quad }), s)
-            if score >= 750 { fits.push(Fit { size: i, flip, score }) }
+            if score >= MIN_SCORE { fits.push(Fit { size: i, flip, score }) }
         }
     }
     let best = ranked([-f.score.to_f64() for f in fits])

@@ -90,6 +90,18 @@ test('a Data Matrix in strong perspective, where the corner opposite the solid L
   }
 })
 
+test('a Data Matrix across the edge of a shadow, where paper just inside the shadow is darker than what lies beside it', async () => {
+  const [symbol, scale] = large[1]
+  const label = render(symbol, { scale, angle: 1, blur: 1, noise: 4, dark: 50, light: 220, width: 180, height: 180 })
+  const scene = clutter(label.width + 200, label.height + 200, label)
+  for (const left of [0.5, 0.4]) for (const turn of [0.55, 0.6, 0.65]) {
+    // Across twelve pixels, the light falls to what is left of it.
+    const shade = (x, y) => Math.min(1, Math.max(0, ((x - scene.width / 2) * Math.cos(turn) + (y - scene.height / 2) * Math.sin(turn) + 6) / 12))
+    const data = scene.data.map((v, i) => v * (1 - (1 - left) * shade(i % scene.width, Math.floor(i / scene.width))))
+    assert.deepEqual(texts(await detector.detect({ ...scene, data }, { formats: ['data_matrix'] })), ['data_matrix Hello'], `${left} of the light, edge turned ${turn}`)
+  }
+})
+
 test('all six labels in a photo of a screen, where a line around the QR Code thickens its finders', async () => {
   const expected = ['code_128 Hello, World!', 'data_matrix Hello', 'ean_13 4006381333931', 'ean_8 96385074', 'qr_code https://jacksierkstra.github.io/barcode-detector/', 'upc_a 036000291452']
   assert.deepEqual(texts(await detector.detect(phonePhoto)), expected)

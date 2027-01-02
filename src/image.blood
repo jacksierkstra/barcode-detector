@@ -103,15 +103,31 @@ priv fn contrast_near(lows: [u8], highs: [u8], bw: u64, least: u8) -> Vec<u8> {
     out
 }
 
-/// Thresholds each 8x8 block against the mean of its 5x5 block neighbourhood, so shadows and
-/// gradients do not matter. Blocks without contrast follow their already-processed neighbours. What counts as contrast
-/// depends on `grain` and on the surroundings, because faint print has little more than grain has elsewhere.
+/// Gives each block whose darkest pixel is below the mean of the blocks before it that mean. Goes from the top left to the
+/// bottom right, or `back`.
+priv fn follow(mut means: Vec<u8>, lows: Vec<u8>, bw: u64, back: bool) {
+    let n = means.len()
+    for i in bw..n {
+        if i % bw == 0 { continue }
+        let b = if back { n - 1 - i } else { i }
+        let beside = if back { b + 1 } else { b - 1 }
+        let above = if back { b + bw } else { b - bw }
+        let corner = if back { above + 1 } else { above - 1 }
+        let before = ((means[above].to_u32() + 2 * means[beside].to_u32() + means[corner].to_u32()) / 4).to_u8()
+        if lows[b] < before { means[b] = before }
+    }
+}
+
+/// Thresholds each 8x8 block against the mean of its 5x5 block neighbourhood, so gradual changes in
+/// light do not matter. Blocks without contrast are ink if they are darker than what lies on both sides. What
+/// counts as contrast depends on `grain` and on the surroundings, because faint print has little more than grain has
+/// elsewhere.
 pub fn binarize(luma: [u8], w: u64, h: u64, grain: u32) -> Bitmap {
     let bw = (w + BLOCK - 1) / BLOCK
     let bh = (h + BLOCK - 1) / BLOCK
     let lows = Vec.zeroed_u8(bw * bh)
     let highs = Vec.zeroed_u8(bw * bh)
-    let means = Vec.filled<u32>(bw * bh, 0)
+    let means = Vec.zeroed_u8(bw * bh)
     let darkest: u8 = 255
     let lightest: u8 = 0
     for by in 0..bh {
@@ -132,28 +148,29 @@ pub fn binarize(luma: [u8], w: u64, h: u64, grain: u32) -> Bitmap {
             let b = by * bw + bx
             lows[b] = lo
             highs[b] = hi
-            means[b] = sum / ((x1 - x0) * (y1 - by * BLOCK)).to_u32()
+            means[b] = (sum / ((x1 - x0) * (y1 - by * BLOCK)).to_u32()).to_u8()
             if lo < darkest { darkest = lo }
             if hi > lightest { lightest = hi }
         }
     }
     let range = lightest.to_u32() - darkest.to_u32()
     let near = contrast_near(lows, highs, bw, std.num.min(range, std.num.max(grain, 2) * 32).to_u8())
-    for by in 0..bh {
-        for bx in 0..bw {
-            let b = by * bw + bx
-            let lo = lows[b].to_u32()
-            let contrast = near[b].to_u32()
-            if highs[b].to_u32() - lo > std.num.clamp(contrast / 6, 16, 42) { continue }
-            // Assume light: put the threshold half the contrast around it below it.
-            let mean = std.num.max(lo / 2, lo - std.num.min(contrast / 2, lo))
-            if bx > 0 && by > 0 {
-                let before = (means[b - bw] + 2 * means[b - 1] + means[b - bw - 1]) / 4
-                if lo < before { mean = before }
-            }
-            means[b] = mean
+    for b in 0..means.len() {
+        let lo = lows[b].to_u32()
+        let contrast = near[b].to_u32()
+        if highs[b].to_u32() - lo > std.num.clamp(contrast / 6, 16, 42) {
+            // Both ink and paper, so never all ink.
+            lows[b] = 255
+            continue
         }
+        // Assume light: put the threshold half the contrast around it below it.
+        means[b] = std.num.max(lo / 2, lo - std.num.min(contrast / 2, lo)).to_u8()
     }
+    // Paper in a shadow has light on one side only, and ink on both. `near` has served, and a new copy would cost time.
+    for b in 0..means.len() { near[b] = means[b] }
+    follow(mut near, lows, bw, true)
+    follow(mut means, lows, bw, false)
+    for b in 0..means.len() { means[b] = std.num.min(means[b], near[b]) }
     let bits = Vec.zeroed_u8(w * h)
     for by in 0..bh {
         let ya = by - std.num.min(by, 2)
@@ -163,7 +180,7 @@ pub fn binarize(luma: [u8], w: u64, h: u64, grain: u32) -> Bitmap {
             let xb = std.num.min(bx + 3, bw)
             let sum: u32 = 0
             for j in ya..yb {
-                for m in means.view_of()[j * bw + xa..j * bw + xb] { sum += m }
+                for m in means.view_of()[j * bw + xa..j * bw + xb] { sum += m.to_u32() }
             }
             let limit = (sum / ((yb - ya) * (xb - xa)).to_u32()).to_u8()
             let x0 = bx * BLOCK
