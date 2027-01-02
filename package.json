@@ -1,6 +1,6 @@
 {
   "name": "@jacksierkstra/barcode-detector",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Small, dependency-free barcode detector in WebAssembly",
   "keywords": [
     "barcode",
