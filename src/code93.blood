@@ -5,7 +5,6 @@ const CODE93: str = "13111211121311131211141112111312121212131111111413121114111
 /// The characters of values 0-42. The shifts after them change the letter that follows.
 const CODE93_TEXT: str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%"
 const CODE93_STOP: u64 = 47
-const CODE93_MODULES: i64 = 9
 /// What the letters A to Z mean after the second shift.
 const CODE93_PERCENT: str = "\x1B\x1C\x1D\x1E\x1F;<=>?[\\]^_{|}~\x7F\x00@`\x7F\x7F\x7F"
 
@@ -26,12 +25,12 @@ priv fn code93_values(w: [i64], i: u64, mut values: Vec<u64>) -> Option<u64> {
     let unit = total(w[i..i + 6])
     // The start has a bar of four modules after four runs of one.
     if w[i + 4] <= w[i] * 2 || !quiet(w, i - 1, unit * 5 / 9) { return .None }
-    if closest(w, i, CODE93, CODE93_MODULES, 0) != CODE93_STOP { return .None }
+    if closest(w, i, CODE93, 0, MARGIN) != CODE93_STOP { return .None }
     let at = i + 6
     while at + 7 < w.len() {
         let sum = total(w[at..at + 6])
         if sum * 6 < unit * 5 || sum * 6 > unit * 7 { return .None }
-        let value = closest(w, at, CODE93, CODE93_MODULES, 0)
+        let value = closest(w, at, CODE93, 0, MARGIN)
         at += 6
         if value == CODE93_STOP { return if quiet(w, at + 1, unit * 5 / 9) { .Some(at + 1) } else { .None } }
         if value > CODE93_STOP { return .None }

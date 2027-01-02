@@ -99,6 +99,11 @@ test('EAN-13 codes filmed from a screen, where bright paper makes the bars thin'
   assert.deepEqual(read.sort(), ['ean_13 2999000000005', 'ean_13 2999000000012', 'ean_13 2999000000036', 'ean_13 2999000000043'])
 })
 
+test('a Code 128 on a label in a phone frame, where bright paper makes all but the narrowest bars thin', async () => {
+  const data = new Uint8Array(gunzipSync(readFileSync(new URL('./fixtures/phone-code-128.grey.gz', import.meta.url))))
+  assert.deepEqual(texts(await detector.detect({ data, width: 540, height: 126 })), ['code_128 X001OKKKGR'])
+})
+
 test('1D codes in perspective, where the modules narrow along the line', async () => {
   for (const [symbol, tilt] of [[pick('ean_13'), 0.34], [pick('ean_8'), 0.34], [pick('code_128'), 0.24], [pick('code_93'), 0.24]]) {
     // Upright the modules narrow from left to right, and upside down they widen.

@@ -3,10 +3,26 @@ namespace barcode
 /// Six widths per Code 128 symbol: values 0-102, three starts, then stop without its last bar.
 const CODE128: str = "212222222122222221121223121322131222122213122312132212221213221312231212112232122132122231113222123122123221223211221132221231213212223112312131311222321122321221312212322112322211212123212321232121111323131123131321112313132113132311211313231113231311112133112331132131113123113321133121313121211331231131213113213311213131311123311321331121312113312311332111314111221411431111111224111422121124121421141122141221112214112412122114122411142112142211241211221114413111241112134111111242121142121241114212124112124211411212421112421211212141214121412121111143111341131141114113114311411113411311113141114131311141411131211412211214211232233111"
 
+/// `MARGIN` for bars that were corrected. Stricter, because the correction is a second chance to pass the check symbol.
+const CODE128_EVENED_MARGIN: i64 = 3
+
 priv fn read_code128(w: [i64], i: u64) -> Option<Read> {
     let codes: Vec<u64> = []
-    let .Some(end) = code128_codes(w, i, mut codes) else { return .None }
-    if codes.len() < 3 { return .None }
+    if code128_codes(w, i, MARGIN, mut codes) is .Some(end) {
+        if code128_read(codes, end) is .Some(hit) { return .Some(hit) }
+    }
+    // Without a start there is nothing to correct.
+    if codes.len() == 0 { return .None }
+    let .Some(evened) = code128_evened(w, i) else { return .None }
+    codes.clear()
+    let .Some(end) = code128_codes(evened, 1, CODE128_EVENED_MARGIN, mut codes) else { return .None }
+    code128_read(codes, i - 1 + end)
+}
+
+/// The text of the symbols from start to check, or none if the check symbol is wrong.
+priv fn code128_read(symbols: [u64], end: u64) -> Option<Read> {
+    if symbols.len() < 3 { return .None }
+    let codes = symbols.to_vec()
     let check = codes[codes.len() - 1]
     codes.truncate(codes.len() - 1)
     let sum = codes[0]
@@ -18,21 +34,47 @@ priv fn read_code128(w: [i64], i: u64) -> Option<Read> {
     .Some(Read { format: ID_CODE_128, flags, data, end })
 }
 
+/// The runs from the quiet zone before the start at run `i` to the one after the stop, with every edge moved by the same
+/// distance, so that the four bars of the stop become 8 of its 13 modules. Bright paper makes all bars of a picture
+/// thinner, and ink that spreads makes them fatter. None if each bar changes by less than a fifth of a module: then the bars
+/// are not why the code did not read, and another try only gives more chances for a misread.
+priv fn code128_evened(w: [i64], i: u64) -> Option<Vec<i64>> {
+    let unit = total(w[i..i + 6])
+    let at = i
+    loop {
+        at += 6
+        if at + 7 >= w.len() { return .None }
+        let sum = total(w[at..at + 6])
+        if !steady(unit, sum) { return .None }
+        unit = sum
+        if quiet(w, at + 7, unit * 5 / 11) { break }
+    }
+    let bars = w[at] + w[at + 2] + w[at + 4] + w[at + 6]
+    let shift = (total(w[at..at + 7]) * 8 - bars * 13) / 44
+    if shift.abs() * 55 < unit { return .None }
+    let own = w[i - 1..at + 8].to_vec()
+    for k in 1..own.len() - 1 { own[k] += if k % 2 == 1 { shift } else { -shift } }
+    .Some(own)
+}
+
+/// Whether a symbol of width `sum` may follow one of width `unit`.
+priv fn steady(unit: i64, sum: i64) -> bool { sum * 6 >= unit * 5 && sum * 6 <= unit * 7 }
+
 /// Collects the symbols from start to check, between quiet zones. Returns the run after the last bar. Each symbol is
 /// measured against the one before it, because in perspective the modules narrow along the line.
-priv fn code128_codes(w: [i64], i: u64, mut codes: Vec<u64>) -> Option<u64> {
+priv fn code128_codes(w: [i64], i: u64, margin: i64, mut codes: Vec<u64>) -> Option<u64> {
     let unit = total(w[i..i + 6])
     // All three start symbols open with a two-module bar and a one-module space.
     if w[i] <= w[i + 1] || !quiet(w, i - 1, unit * 5 / 11) { return .None }
-    let start = closest(w, i, CODE128, 11, 103)
+    let start = closest(w, i, CODE128, 103, margin)
     if start > 105 { return .None }
     codes.push(start)
     let at = i + 6
     loop {
         if at + 7 >= w.len() { return .None }
         let sum = total(w[at..at + 6])
-        if sum * 6 < unit * 5 || sum * 6 > unit * 7 { return .None }
-        let s = closest(w, at, CODE128, 11, 0)
+        if !steady(unit, sum) { return .None }
+        let s = closest(w, at, CODE128, 0, margin)
         if s == 106 { break }
         if s > 102 { return .None }
         codes.push(s)

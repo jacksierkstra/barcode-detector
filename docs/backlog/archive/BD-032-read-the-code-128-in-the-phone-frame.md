@@ -3,7 +3,7 @@ id: BD-032
 title: Read the Code 128 in the phone frame
 area: src
 priority: P2
-status: todo
+status: done
 depends_on: []
 required_context: [src/AGENTS.md, docs/research/comparison-with-zxing-cpp.md]
 optional_context: [docs/backlog/archive/BD-031-open-the-camera-that-can-focus.md]
@@ -75,3 +75,36 @@ No other briefs. Needs the frame on the owner's computer.
 - `node scripts/agent-check.mjs auto`
 
 ## Decision/Outcome
+
+**Cause:** the widths of the bars, not the slant. Every bar of two modules or more is about half a module too thin. Bright paper does
+that; whether the phone's sharpening adds to it, one frame does not tell. The narrowest bars are not too thin: they are too pale to reach full black, and measure about right. `closest` in `src/util.blood` allows
+for bars that are all equally thin, not for this mix. It then took the third `K` for another symbol, with enough margin, so the check
+symbol was wrong; on other lines the stop was the one in doubt. `Luma.edges` finds all runs, and the quiet zones are fine.
+
+**Built:** when a line has a Code 128 start behind a quiet zone but gives no text, `code128_evened` in `src/code128.blood` looks for
+the stop and moves all edges by the same distance, so that the stop's four bars become 8 of its 13 modules. Then the line is decoded
+once more. It is what `even_out` does for EAN. `MARGIN`, the number of agreeing lines and the check symbol are as before; the second
+try needs more than twice the margin (`1 / 3` instead of `1 / 7` of a module). `closest` now takes the margin, and reads the number of
+modules off its table.
+
+**Measured:**
+- The whole frame gives `X001OKKKGR` with `DEFAULT_FORMATS`, next to its Data Matrix. With 0 to 39 rows cut off the top, so that
+  other lines are examined, it reads 40 of 40 times (was 0). The label turned by up to 4 degrees and the frame at 50 to 150% read too.
+- `test/misread.test.mjs` passes. `test/frames-browser.mjs` has no misreads, and every row reads as many frames as before.
+- `npm run bench`, median of four alternating runs of the old and new module, for `DEFAULT_FORMATS`: +2.5% for the Code 128 frame
+  (9.51 to 9.75 ms), -1.0 to +0.1% for the others. For the 1D formats alone: +5.2% for Code 128, at most +1.1% for the others. The load
+  average was 2 to 4, so the machine was not quite idle.
+- The module grew by 1.7 KB (0.6 KB gzipped).
+
+**Left out:**
+- Reading lines closer together where one looks like a Code 128: almost every line through this label reads now.
+- The README's limits: none changed. Only the module's size did.
+
+**Surprises:**
+- The second try is skipped when the bars are less than a fifth of a module off. Without that, random blurred codes with good
+  bars were misread more often: 16 of 49,000. With it there were 4, as many as before. With bars 0.2 to 0.5 modules
+  too thin or too fat there were 187 misreads in 294,000 (was 168), while far more were read: at blur 0.4 and bars half a module too thin,
+  100% instead of 93%.
+- A margin of half a module instead of a third gives fewer misreads, but leaves a gap of 18 rows in the middle of this label. A tight
+  crop was then reported as two labels.
+- Blurring the frame a little more (`magick -blur 0x1`) still makes it unreadable.

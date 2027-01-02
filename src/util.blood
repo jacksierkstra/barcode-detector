@@ -94,10 +94,12 @@ pub fn weighted(values: [u64], most: u64) -> u64 {
 }
 
 /// The symbol, from number `from` on, that is closest to the six runs at `i`, or 999. `table` has six widths per
-/// symbol, `modules` together. Comparing edge-to-similar-edge distances as well as widths keeps uniformly fat or
-/// thin bars readable.
-pub fn closest(w: [i64], i: u64, table: [u8], modules: i64, from: u64) -> u64 {
+/// symbol, all equally many modules together. The best must beat the next by `1 / margin` of a module. Comparing
+/// edge-to-similar-edge distances as well as widths keeps uniformly fat or thin bars readable.
+pub fn closest(w: [i64], i: u64, table: [u8], from: u64, margin: i64) -> u64 {
     let sum = total(w[i..i + 6])
+    let modules: i64 = 0
+    for c in table[0..6] { modules += (c - '0').to_i64() }
     let best: u64 = 999
     let least = sum * 5
     let second = least
@@ -119,5 +121,5 @@ pub fn closest(w: [i64], i: u64, table: [u8], modules: i64, from: u64) -> u64 {
             second = miss
         }
     }
-    if (second - least) * MARGIN < sum { 999 } else { best }
+    if (second - least) * margin < sum { 999 } else { best }
 }
