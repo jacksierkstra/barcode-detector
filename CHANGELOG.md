@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.4.0](https://github.com/jacksierkstra/barcode-detector/compare/v0.3.0...v0.4.0) (2027-01-02)
+
+
+### Features
+
+* **BD-028:** Read 2D codes in faint and grainy pictures ([aefe8ca](https://github.com/jacksierkstra/barcode-detector/commit/aefe8ca975a37a946407e4f09c5b68b39bb4ff53))
+* **BD-029:** Read 1D codes in strong perspective ([b28d53a](https://github.com/jacksierkstra/barcode-detector/commit/b28d53a74aa2a6a310e36b39931305a2aff8d560))
+* **BD-031:** Open the rear camera that can focus ([ee820eb](https://github.com/jacksierkstra/barcode-detector/commit/ee820ebe69da5dfc3d515e88eedbb2fe8e81630a))
+* **BD-032:** Read the Code 128 in the phone frame ([3f2a483](https://github.com/jacksierkstra/barcode-detector/commit/3f2a483d256ab4c6531fa9c16b8724ecb923d448))
+* **BD-033:** Search grainy pictures for QR Codes faster ([7da3073](https://github.com/jacksierkstra/barcode-detector/commit/7da30739650e8b5c157a5fe3e41d0841d7b55d52))
+* **BD-034:** Read Data Matrix codes in perspective ([4767e6e](https://github.com/jacksierkstra/barcode-detector/commit/4767e6e3c89781966bbece0eb5445c3db6a1d42c))
+* **BD-035:** Read Data Matrix codes across a shadow edge ([2a9efed](https://github.com/jacksierkstra/barcode-detector/commit/2a9efed5b853a0dcbe4d18974e5390195fee9e05))
+
+
+### Bug Fixes
+
+* **BD-026:** Read slightly blurred Data Matrix codes in every frame ([06cc1a6](https://github.com/jacksierkstra/barcode-detector/commit/06cc1a69cdf34baf9916d18fa8d4406c45a5a8da))
+* **BD-030:** Read QR Codes with a line drawn around them ([ccc4d5d](https://github.com/jacksierkstra/barcode-detector/commit/ccc4d5d693b67ac7a83c3ec9c4c90264cd36b9c9))
+
 ## [0.3.0](https://github.com/jacksierkstra/barcode-detector/compare/v0.2.2...v0.3.0) (2027-01-02)
 
 
