@@ -76,5 +76,6 @@ surroundings, and 16 without a barcode. `frame-set.ts` is the list, `frame-shade
 - The browser test runs two browsers at once. Its times are therefore not a measure of speed.
 - Galaxy S25 with Chrome 159 (GitHub issue 4): 245 of 384 read, no misreads, and the same counts as the laptop in every row. Median
   14.1 ms, 95% within 66.2 ms. Pixels `96703672`, so that chip rounds differently.
-- Not checked: a second run on that phone. It should give the same pixels and reads, and a median time within 10%.
+- A second run on that phone (GitHub issue 7, before the fix of BD-026) gave the same pixels, the same counts in every row and the
+  same median.
 - `report.ts` has what both benchmark pages do with results. It took over parts of `scan.ts` and `scan.html`.

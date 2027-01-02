@@ -31,3 +31,6 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | BD-025 | Benchmark with frames that the phone generates | done | P2 |
 | BD-026 | Read easy Data Matrix codes in every frame | done | P2 |
 | BD-027 | Release to npm with release-please | done | P2 |
+| BD-028 | Read 2D codes in faint and grainy pictures | todo | P2 |
+| BD-029 | Read 1D codes in strong perspective | todo | P2 |
+| BD-030 | Read the QR Code in the phone photo | todo | P2 |
