@@ -31,6 +31,8 @@ const NO_ECI: u32 = 0xFFFF_FFFF
 const BAD_ARGUMENT: i32 = -1
 const OUTPUT_FULL: i32 = -2
 const MAX_PIXELS: u64 = 67_108_864
+/// From this much grain on, single pixels in a large module come out wrong.
+const GRAINY: u32 = 8
 
 /// A decoded symbol. Corners run clockwise from the symbol's own top left (1D: the image's).
 pub struct Found { format: u8, flags: u8, eci: u32, data: Vec<u8>, corners: [Point; 4] }
@@ -39,10 +41,19 @@ pub fn detect(luma: Luma, formats: u32) -> Vec<Found> {
     let out: Vec<Found> = []
     if formats & (EAN_13 | EAN_8 | UPC_A | CODE_128 | CODE_39 | ITF | CODABAR | CODE_93 | CODE_11) != 0 { find_linear(luma, formats, mut out) }
     if formats & (QR | DATA_MATRIX) == 0 { return out }
-    let b = binarize(luma.px, luma.w.to_u64(), luma.h.to_u64())
+    let w = luma.w.to_u64()
+    let h = luma.h.to_u64()
+    let grain = grain_of(luma.px, w, h)
+    let before = out.len()
+    find_matrix(binarize(luma.px, w, h, grain), formats, mut out)
+    // Smoothing wipes out small modules, so it is no more than a second try.
+    if out.len() == before && grain >= GRAINY { find_matrix(binarize(smooth(luma.px, w, h), w, h, grain / 3), formats, mut out) }
+    out
+}
+
+priv fn find_matrix(b: Bitmap, formats: u32, mut out: Vec<Found>) {
     if formats & QR != 0 { find_qr(b, mut out) }
     if formats & DATA_MATRIX != 0 { find_data_matrix(b, mut out) }
-    out
 }
 
 /// Finds every symbol in a frame. `channels` is 1 (grey) or 4 (RGBA). Returns the number of records

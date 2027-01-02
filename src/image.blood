@@ -40,9 +40,73 @@ pub fn to_luma(px: [u8], w: u64, h: u64, stride: u64, channels: u64) -> Vec<u8> 
     out
 }
 
+/// The typical difference between neighbouring pixels. Most neighbours lie in the same module, letter or surface, so
+/// it is the grain of the picture, whatever the picture shows.
+pub fn grain_of(luma: [u8], w: u64, h: u64) -> u32 {
+    let counts = Vec.filled<u64>(256, 0)
+    let y = std.num.min(8, h / 2)
+    let all: u64 = 0
+    while y < h {
+        let row = luma[y * w..y * w + w]
+        for x in 1..w {
+            let a = row[x - 1]
+            let b = row[x]
+            counts[(if a > b { a - b } else { b - a }).to_u64()] += 1
+        }
+        all += w - 1
+        y += 16
+    }
+    let grain: u32 = 0
+    let below = counts[0]
+    while below * 2 < all {
+        grain += 1
+        below += counts[grain.to_u64()]
+    }
+    grain
+}
+
+/// Averages each pixel with its eight neighbours, which leaves a third of the grain. The edge stays as it is.
+pub fn smooth(luma: [u8], w: u64, h: u64) -> Vec<u8> {
+    let out = luma.to_vec()
+    if w < 3 || h < 3 { return out }
+    for y in 1..h - 1 {
+        let a = luma[(y - 1) * w..y * w]
+        let b = luma[y * w..y * w + w]
+        let c = luma[(y + 1) * w..(y + 2) * w]
+        let dst = out.items.slice_mut(y * w, y * w + w)
+        let before = a[0].to_u32() + b[0].to_u32() + c[0].to_u32()
+        let here = a[1].to_u32() + b[1].to_u32() + c[1].to_u32()
+        for x in 1..w - 1 {
+            let next = a[x + 1].to_u32() + b[x + 1].to_u32() + c[x + 1].to_u32()
+            dst[x] = ((before + here + next) / 9).to_u8()
+            before = here
+            here = next
+        }
+    }
+    out
+}
+
+/// For each block the most contrast that it or a block of its 5x5 neighbourhood has, and no less than `least`.
+priv fn contrast_near(lows: [u8], highs: [u8], bw: u64, least: u8) -> Vec<u8> {
+    let out = Vec.filled<u8>(lows.len(), least)
+    for b in 0..lows.len() {
+        let contrast = highs[b] - lows[b]
+        if contrast <= least { continue }
+        let x = b % bw
+        let y = b / bw
+        for j in y - std.num.min(y, 2)..std.num.min(y + 3, lows.len() / bw) {
+            for i in x - std.num.min(x, 2)..std.num.min(x + 3, bw) {
+                if out[j * bw + i] < contrast { out[j * bw + i] = contrast }
+            }
+        }
+    }
+    out
+}
+
 /// Thresholds each 8x8 block against the mean of its 5x5 block neighbourhood, so shadows and
-/// gradients do not matter. Blocks without contrast follow their already-processed neighbours.
-pub fn binarize(luma: [u8], w: u64, h: u64) -> Bitmap {
+/// gradients do not matter. Blocks without contrast follow their already-processed neighbours. What counts as contrast
+/// depends on `grain` and on the surroundings, because faint print has little more than grain has elsewhere.
+pub fn binarize(luma: [u8], w: u64, h: u64, grain: u32) -> Bitmap {
     let bw = (w + BLOCK - 1) / BLOCK
     let bh = (h + BLOCK - 1) / BLOCK
     let lows = Vec.zeroed_u8(bw * bh)
@@ -74,17 +138,18 @@ pub fn binarize(luma: [u8], w: u64, h: u64) -> Bitmap {
         }
     }
     let range = lightest.to_u32() - darkest.to_u32()
-    let contrast = std.num.clamp(range / 6, 16, 42)
+    let near = contrast_near(lows, highs, bw, std.num.min(range, std.num.max(grain, 2) * 32).to_u8())
     for by in 0..bh {
         for bx in 0..bw {
             let b = by * bw + bx
             let lo = lows[b].to_u32()
-            if highs[b].to_u32() - lo > contrast { continue }
-            // Assume light: put the threshold half the image's contrast below it.
-            let mean = std.num.max(lo / 2, lo - std.num.min(range / 2, lo))
+            let contrast = near[b].to_u32()
+            if highs[b].to_u32() - lo > std.num.clamp(contrast / 6, 16, 42) { continue }
+            // Assume light: put the threshold half the contrast around it below it.
+            let mean = std.num.max(lo / 2, lo - std.num.min(contrast / 2, lo))
             if bx > 0 && by > 0 {
-                let near = (means[b - bw] + 2 * means[b - 1] + means[b - bw - 1]) / 4
-                if lo < near { mean = near }
+                let before = (means[b - bw] + 2 * means[b - 1] + means[b - bw - 1]) / 4
+                if lo < before { mean = before }
             }
             means[b] = mean
         }

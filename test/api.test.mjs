@@ -64,6 +64,23 @@ test('a Data Matrix slightly out of focus, whatever the corners of its solid L l
   }
 })
 
+const large = [[fixtures.find((f) => f.format === 'qr_code' && f.text.startsWith('https')), 8], [fixtures.find((f) => f.format === 'data_matrix' && f.text === 'Hello'), 10]]
+
+test('faint print on a white label between strong contrasts', async () => {
+  for (const [symbol, scale] of large) {
+    const label = render(symbol, { scale, angle: 2, dark: 157, light: 209, noise: 4, width: 320, height: 320 })
+    const scene = clutter(label.width + 200, label.height + 200, label)
+    assert.deepEqual(texts(await detector.detect(scene)), [`${symbol.format} ${symbol.text}`])
+  }
+})
+
+test('large modules in dim light, where grain breaks up the finders and the solid L', async () => {
+  for (const [symbol, scale] of large) {
+    const image = render(symbol, { scale, angle: 2, dark: 12, light: 62, noise: 30 })
+    assert.deepEqual(texts(await detector.detect(image)), [`${symbol.format} ${symbol.text}`])
+  }
+})
+
 test('all six labels in a photo of a screen, where a line around the QR Code thickens its finders', async () => {
   const expected = ['code_128 Hello, World!', 'data_matrix Hello', 'ean_13 4006381333931', 'ean_8 96385074', 'qr_code https://jacksierkstra.github.io/barcode-detector/', 'upc_a 036000291452']
   assert.deepEqual(texts(await detector.detect(phonePhoto)), expected)
