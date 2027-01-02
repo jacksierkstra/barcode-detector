@@ -42,7 +42,7 @@ async function visit(seconds) {
       const verdicts = [...document.querySelectorAll('#shown figcaption')].map(({ textContent }) => textContent)
       const reads = (step) => verdicts.filter((text) => text.startsWith(`Step ${step},`) && text.endsWith(': read')).length
       const always = cells[1] === 'turned' && /QR|Matrix/.test(cells[0])
-      if (verdicts.length !== 12 || !reads(1) || (reads(6) > 0) !== always) wrong.push(`${cells[0]} ${cells[1]}: ${verdicts.join('; ')}`)
+      if (verdicts.length !== 12 || reads(1) !== 2 || (reads(6) > 0) !== always) wrong.push(`${cells[0]} ${cells[1]}: ${verdicts.join('; ')}`)
     }
     if (wrong.length || rows().length !== rowsOf([]).length) throw new Error(wrong.join('\n') || `${rows().length} rows`)
   })

@@ -208,6 +208,18 @@ priv fn is_solid(b: Bitmap, from: Point, to: Point, inward: Point, insets: [f64]
     false
 }
 
+/// Whether solid lines run from `corner` to `p` and to `q`, with lengths and an angle that a symbol can have.
+priv fn is_solid_l(b: Bitmap, corner: Point, p: Point, q: Point) -> bool {
+    let u = step_from(corner, p, 1.0)
+    let v = step_from(corner, q, 1.0)
+    let lu = corner.dist(p)
+    let lv = corner.dist(q)
+    std.f64.min(lu, lv) >= 8.0 && std.f64.max(lu, lv) <= std.f64.min(lu, lv) * 7.0
+        && ((u.x * v.x + u.y * v.y) / (lu * lv)).abs() <= 0.5
+        && is_solid(b, corner, p, v, [1.0, 2.0, 3.0, lu / 60.0, lu / 25.0])
+        && is_solid(b, corner, q, u, [1.0, 2.0, 3.0, lv / 60.0, lv / 25.0])
+}
+
 /// Tries each corner of the outline as the corner of the solid L.
 priv fn read_blob(b: Bitmap, shape: Vec<Point>, spans: Vec<Span>, blobs: Vec<Blob>, field: Field) -> Option<Found> {
     let n = shape.len()
@@ -218,17 +230,13 @@ priv fn read_blob(b: Bitmap, shape: Vec<Point>, spans: Vec<Span>, blobs: Vec<Blo
         let q = shape[(i + 1) % n]
         let u = step_from(corner, p, 1.0)
         let v = step_from(corner, q, 1.0)
-        let lu = corner.dist(p)
-        let lv = corner.dist(q)
-        if std.f64.min(lu, lv) < 8.0 || std.f64.max(lu, lv) > std.f64.min(lu, lv) * 7.0 { continue }
-        if ((u.x * v.x + u.y * v.y) / (lu * lv)).abs() > 0.5 { continue }
-        if !is_solid(b, corner, p, v, [1.0, 2.0, 3.0, lu / 60.0, lu / 25.0]) { continue }
-        if !is_solid(b, corner, q, u, [1.0, 2.0, 3.0, lv / 60.0, lv / 25.0]) { continue }
-        let far = if n == 4 { shape[(i + 2) % 4] } else { corner.along(u, 1.0, v, 1.0) }
+        if !is_solid_l(b, corner, p, q) { continue }
+        let boxed = n == 4 && is_opposite(corner, u, v, shape[(i + 2) % n])
+        let far = if boxed { shape[(i + 2) % n] } else { corner.along(u, 1.0, v, 1.0) }
         let quad = if cross(u, v) > 0.0 { [p, far, q, corner] } else { [q, far, p, corner] }
         let found: Option<Found> = if !is_outlined(b, quad) {
             read_corner(b, corner, quad[0], quad[2], spans, blobs, field)
-        } else if n == 4 && within_outline(b, mut quad) {
+        } else if boxed && within_outline(b, mut quad) {
             read_quad(b, quad, field)
         } else {
             .None
@@ -236,6 +244,14 @@ priv fn read_blob(b: Bitmap, shape: Vec<Point>, spans: Vec<Span>, blobs: Vec<Blo
         if found is .Some(f) { return .Some(f) }
     }
     .None
+}
+
+/// Whether `p` can be the corner opposite the L with sides `u` and `v`. If the blob is the L alone, its fourth
+/// corner can be at the end of one of its lines.
+priv fn is_opposite(corner: Point, u: Point, v: Point, p: Point) -> bool {
+    let r = step_from(corner, p, 1.0)
+    let d = cross(u, v)
+    cross(r, v) / d > 0.5 && cross(u, r) / d > 0.5
 }
 
 /// Whether a side at `quad[1]`, which should be dotted, is solid. Then a line is drawn around the symbol, or

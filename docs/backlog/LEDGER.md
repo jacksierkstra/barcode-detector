@@ -29,5 +29,5 @@ Status: `todo` / `in_progress` / `blocked` / `done` / `dropped`. Update together
 | BD-023 | Look closer where a 1D code was almost read | done | P1 |
 | BD-024 | Check the still chart on a real phone | todo | P2 |
 | BD-025 | Benchmark with frames that the phone generates | done | P2 |
-| BD-026 | Read easy Data Matrix codes in every frame | todo | P2 |
+| BD-026 | Read easy Data Matrix codes in every frame | done | P2 |
 | BD-027 | Release to npm with release-please | done | P2 |

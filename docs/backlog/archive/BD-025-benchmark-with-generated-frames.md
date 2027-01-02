@@ -74,5 +74,7 @@ surroundings, and 16 without a barcode. `frame-set.ts` is the list, `frame-shade
 - One criterion is met in part: of the easiest out-of-focus Data Matrix frames, one of two is read. That is the decoder (BD-026), so
   the browser test asks for one of the two in every row.
 - The browser test runs two browsers at once. Its times are therefore not a measure of speed.
-- Not checked: a run on a real phone. Two runs there should give the same pixels and reads, and median times within 10%.
+- Galaxy S25 with Chrome 159 (GitHub issue 4): 245 of 384 read, no misreads, and the same counts as the laptop in every row. Median
+  14.1 ms, 95% within 66.2 ms. Pixels `96703672`, so that chip rounds differently.
+- Not checked: a second run on that phone. It should give the same pixels and reads, and a median time within 10%.
 - `report.ts` has what both benchmark pages do with results. It took over parts of `scan.ts` and `scan.html`.

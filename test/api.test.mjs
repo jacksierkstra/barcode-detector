@@ -56,6 +56,14 @@ test('a Data Matrix with a line drawn around it, photographed from a screen', as
   assert.deepEqual(texts(await detector.detect(phonePhoto, { formats: ['data_matrix'] })), ['data_matrix Hello'])
 })
 
+test('a Data Matrix slightly out of focus, whatever the corners of its solid L look like', async () => {
+  const symbol = fixtures.find((f) => f.format === 'data_matrix' && f.text === 'Hello')
+  for (let angle = -4; angle <= 4; angle += 0.25) {
+    const image = render(symbol, { scale: 12, blur: 4, angle, dark: 60, light: 200, noise: 4 })
+    assert.deepEqual(texts(await detector.detect(image, { formats: ['data_matrix'] })), ['data_matrix Hello'], `turned ${angle}`)
+  }
+})
+
 for (const [format, file, text] of [['code_39', 'phone-code-39', '123456789'], ['itf', 'phone-itf', '1234567895'], ['codabar', 'phone-codabar', 'A123456789B'], ['code_11', 'phone-code-11', '1234567']]) {
   test(`${format}, filmed from a screen`, async () => {
     const data = new Uint8Array(gunzipSync(readFileSync(new URL(`./fixtures/${file}.grey.gz`, import.meta.url))))
